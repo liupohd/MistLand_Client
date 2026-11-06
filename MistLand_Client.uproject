@@ -1,0 +1,22 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "{1A133CA7-48A4-A309-BDE8-198CEB31320D}",
+	"Category": "",
+	"Description": "",
+	"Modules": [
+		{
+			"Name": "MistLand_Client",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "ModelingToolsEditorMode",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
+		}
+	]
+}
