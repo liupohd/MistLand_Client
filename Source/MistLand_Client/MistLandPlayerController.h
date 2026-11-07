@@ -74,6 +74,12 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UInputAction> CombatTargetAction;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> CombatCycleLeftAction;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> CombatCycleRightAction;
+
     /** 0=basic attack, 1..4=skills, 5=ultimate; UI-only until L03. */
     UPROPERTY(Transient)
     TArray<TObjectPtr<UInputAction>> CombatSlotActions;
@@ -94,6 +100,8 @@ private:
     void HandleDodge();
     void HandleCrouch();
     void HandleCombatTarget();
+    void HandleCombatCycleLeft();
+    void HandleCombatCycleRight();
     void HandleBasicAttack();
     void HandleCombatSkill1();
     void HandleCombatSkill2();

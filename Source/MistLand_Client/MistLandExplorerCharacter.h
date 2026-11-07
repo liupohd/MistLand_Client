@@ -50,6 +50,18 @@ public:
     UFUNCTION(BlueprintPure, Category = "MistLand|Combat")
     AActor* GetLockedCombatTarget() const;
 
+    /** Right = +1, left = -1; only while already locked. */
+    UFUNCTION(BlueprintCallable, Category = "MistLand|Combat")
+    void CycleCombatTarget(int32 Direction);
+
+    /** Animation/UMG reads replicated movement stance, not local target id. */
+    UFUNCTION(BlueprintPure, Category = "MistLand|Combat")
+    bool IsCombatStrafingForAnimation() const { return bCombatStrafing; }
+
+    /** HUD targeting marker; local only, may receive null on unlock. */
+    UFUNCTION(BlueprintImplementableEvent, Category = "MistLand|Combat")
+    void OnLocalCombatTargetChanged(AActor* NewTarget);
+
     /** 0=basic attack, 1..4=class skills, 5=ultimate.
      * This is presentation input only. NO damage/effects/RPC until the
      * authenticated character and original SkillBase rules are ported.
@@ -165,6 +177,13 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat")
     float TargetLockAimHeight = 70.0f;
 
+    /** A short grace period stops brief occlusion from flashing lock off. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat", meta = (ClampMin = "0"))
+    float TargetLockOcclusionGraceSeconds = 0.65f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat", meta = (ClampMin = "0.02"))
+    float TargetLockVisibilityInterval = 0.12f;
+
     /** Only tagged, line-of-sight actors are eligible for local camera lock.
      * Gameplay authority must still resolve team, identity and permissions.
      */
@@ -174,6 +193,13 @@ protected:
 private:
     /** Presentation-only target: never replicated or used for damage. */
     TWeakObjectPtr<AActor> LockedCombatTarget;
+    bool bLocalCombatLockRequested = false;
+    float TargetLockVisibilityElapsed = 0.0f;
+    float TargetLockOcclusionElapsed = 0.0f;
+
+    /** Server-authoritative movement stance, NOT a combat target or attack. */
+    UPROPERTY(ReplicatedUsing = OnRep_CombatStrafing)
+    bool bCombatStrafing = false;
 
     /** Cosmetic anticipation only. Real sprint velocity stays server-controlled. */
     bool bLocalSprintHeld = false;
@@ -194,6 +220,12 @@ private:
     UFUNCTION()
     void OnRep_Sprinting();
 
+    UFUNCTION()
+    void OnRep_CombatStrafing();
+
+    UFUNCTION(Server, Reliable)
+    void ServerSetCombatStrafeRequested(bool bRequested);
+
     UFUNCTION(Server, Reliable)
     void ServerSetSprintRequested(bool bRequested);
 
@@ -202,4 +234,9 @@ private:
 
     void PerformDodgeOnServer(const FVector& DesiredWorldDirection);
     void ApplyMovementSpeed();
+    void ApplyCombatStrafeMovement();
+    void SetCombatStrafeRequested(bool bRequested);
+    void SetLockedCombatTarget(AActor* NewTarget);
+    bool IsSelectableCombatTarget(AActor* Candidate) const;
+    bool HasCombatTargetLineOfSight(AActor* Candidate) const;
 };

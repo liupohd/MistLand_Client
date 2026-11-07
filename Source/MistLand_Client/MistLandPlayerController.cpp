@@ -67,6 +67,8 @@ void AMistLandPlayerController::BindExplorationInput()
     DodgeAction = MakeAction(TEXT("MistLandDodge"), EInputActionValueType::Boolean);
     CrouchAction = MakeAction(TEXT("MistLandCrouch"), EInputActionValueType::Boolean);
     CombatTargetAction = MakeAction(TEXT("MistLandCombatTarget"), EInputActionValueType::Boolean);
+    CombatCycleLeftAction = MakeAction(TEXT("MistLandCombatCycleLeft"), EInputActionValueType::Boolean);
+    CombatCycleRightAction = MakeAction(TEXT("MistLandCombatCycleRight"), EInputActionValueType::Boolean);
     CombatSlotActions.Reset();
     for (int32 SlotIndex = 0; SlotIndex < 6; ++SlotIndex)
     {
@@ -122,6 +124,10 @@ void AMistLandPlayerController::BindExplorationInput()
     // required before these presses can deal damage or spend resources.
     MapPositive(CombatTargetAction, EKeys::Tab);
     MapPositive(CombatTargetAction, EKeys::Gamepad_LeftShoulder);
+    MapPositive(CombatCycleLeftAction, EKeys::Q);
+    MapPositive(CombatCycleLeftAction, EKeys::Gamepad_DPad_Left);
+    MapPositive(CombatCycleRightAction, EKeys::E);
+    MapPositive(CombatCycleRightAction, EKeys::Gamepad_DPad_Right);
     MapPositive(CombatSlotActions[0], EKeys::LeftMouseButton);
     MapPositive(CombatSlotActions[0], EKeys::Gamepad_RightShoulder);
     MapPositive(CombatSlotActions[1], EKeys::One);
@@ -163,6 +169,10 @@ void AMistLandPlayerController::BindExplorationInput()
         &AMistLandPlayerController::HandleCrouch);
     Enhanced->BindAction(CombatTargetAction, ETriggerEvent::Started, this,
         &AMistLandPlayerController::HandleCombatTarget);
+    Enhanced->BindAction(CombatCycleLeftAction, ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleCombatCycleLeft);
+    Enhanced->BindAction(CombatCycleRightAction, ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleCombatCycleRight);
     Enhanced->BindAction(CombatSlotActions[0], ETriggerEvent::Started, this,
         &AMistLandPlayerController::HandleBasicAttack);
     Enhanced->BindAction(CombatSlotActions[1], ETriggerEvent::Started, this,
@@ -337,6 +347,24 @@ void AMistLandPlayerController::HandleCombatTarget()
             Cast<AMistLandExplorerCharacter>(GetCharacter()))
     {
         ControlledCharacter->ToggleCombatTargetLock();
+    }
+}
+
+void AMistLandPlayerController::HandleCombatCycleLeft()
+{
+    if (AMistLandExplorerCharacter* ControlledCharacter =
+            Cast<AMistLandExplorerCharacter>(GetCharacter()))
+    {
+        ControlledCharacter->CycleCombatTarget(-1);
+    }
+}
+
+void AMistLandPlayerController::HandleCombatCycleRight()
+{
+    if (AMistLandExplorerCharacter* ControlledCharacter =
+            Cast<AMistLandExplorerCharacter>(GetCharacter()))
+    {
+        ControlledCharacter->CycleCombatTarget(1);
     }
 }
 

@@ -43,3 +43,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C14 — Primeira camada da gameplay de combate
 [Trava de câmera e entradas de habilidades](docs/MISTLAND_C14_COMBAT_CAMERA_INPUT.md): Tab/gamepad seleciona um ator marcado como `MistLandCombatTarget` com visão livre; a câmera acompanha suavemente. Mouse esquerdo, 1–4 e R encaminham somente entradas de apresentação (básico + 4 skills + ultimate); sem dano, custo ou RPC até obter habilidade e personagem autenticado no Dedicated Server. Sem assets extras ou alterações nos servidores.
+
+## C15 — Combate de movimento e troca de alvo
+[Gameplay C15](docs/MISTLAND_C15_COMBAT_STRAFE_TARGETS.md): strafe sincronizado via CharacterMovement/servidor, Q/E e D-pad para trocar alvo, perda de trava após oclusão persistente, evento local para marcador do HUD. Preserva C14, sem dano, sem MP, sem skill simulada e sem mexer no servidor externo.
