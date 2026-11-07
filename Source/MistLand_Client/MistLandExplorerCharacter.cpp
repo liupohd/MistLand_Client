@@ -43,6 +43,12 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
     Movement->BrakingFriction = 7.0f;
     Movement->BrakingFrictionFactor = 1.0f;
 
+    // Native crouch: capsule clearance and network prediction are handled by
+    // CharacterMovement, not a custom RPC or a second movement component.
+    Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
+    Movement->SetCrouchedHalfHeight(CrouchCapsuleHalfHeight);
+    Movement->MaxWalkSpeedCrouched = CrouchMoveSpeed;
+
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(RootComponent);
     CameraBoom->TargetArmLength = 365.0f;
@@ -137,11 +143,19 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
     if (IsLocallyControlled() && FollowCamera)
     {
         const bool bRunningLocally = (bIsSprinting || bLocalSprintHeld)
+            && !bIsCrouched && !GetCharacterMovement()->bWantsToCrouch
             && CurrentStamina > KINDA_SMALL_NUMBER
             && GetVelocity().SizeSquared2D() > FMath::Square(50.0f);
         const float TargetFov = bRunningLocally ? SprintCameraFov : NormalCameraFov;
         FollowCamera->SetFieldOfView(FMath::FInterpTo(
             FollowCamera->FieldOfView, TargetFov, DeltaSeconds, 7.0f));
+
+        // Smooth only the local camera; collision/crouch is native and replicated.
+        const float TargetSocketHeight = bIsCrouched
+            ? CrouchCameraSocketHeight : 73.0f;
+        CameraBoom->SocketOffset.Z = FMath::FInterpTo(
+            CameraBoom->SocketOffset.Z, TargetSocketHeight,
+            DeltaSeconds, CrouchCameraBlendSpeed);
     }
 
     if (!HasAuthority())
@@ -153,6 +167,7 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
     const UCharacterMovementComponent* Movement = GetCharacterMovement();
     const bool bMoving = GetVelocity().SizeSquared2D() > FMath::Square(20.0f);
     const bool bMaySprint = bSprintRequested && Movement->IsMovingOnGround()
+        && !bIsCrouched && !Movement->bWantsToCrouch
         && bMoving && CurrentStamina > 0.0f;
 
     if (bMaySprint)
@@ -178,6 +193,30 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
     {
         bIsSprinting = bNextSprinting;
         ApplyMovementSpeed();
+    }
+}
+
+void AMistLandExplorerCharacter::ToggleCrouch()
+{
+    if (!IsLocallyControlled() && !HasAuthority())
+    {
+        return;
+    }
+
+    UCharacterMovementComponent* Movement = GetCharacterMovement();
+    if (!Movement)
+    {
+        return;
+    }
+
+    // bWantsToCrouch also covers the frame before the capsule shrinks.
+    if (bIsCrouched || Movement->bWantsToCrouch)
+    {
+        UnCrouch(); // Safe under low ceilings: the engine checks room to stand.
+    }
+    else if (Movement->IsMovingOnGround())
+    {
+        Crouch(); // Uses CharacterMovement's built-in saved move / replication.
     }
 }
 
@@ -223,6 +262,7 @@ void AMistLandExplorerCharacter::ServerRequestDodge_Implementation(FVector Desir
 void AMistLandExplorerCharacter::PerformDodgeOnServer(const FVector& DesiredWorldDirection)
 {
     if (!HasAuthority() || !GetCharacterMovement()->IsMovingOnGround()
+        || bIsCrouched || GetCharacterMovement()->bWantsToCrouch
         || CurrentStamina < DodgeStaminaCost || DesiredWorldDirection.ContainsNaN())
     {
         return;

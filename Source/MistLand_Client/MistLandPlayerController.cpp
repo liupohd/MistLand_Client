@@ -65,6 +65,7 @@ void AMistLandPlayerController::BindExplorationInput()
     JumpAction = MakeAction(TEXT("MistLandJump"), EInputActionValueType::Boolean);
     SprintAction = MakeAction(TEXT("MistLandSprint"), EInputActionValueType::Boolean);
     DodgeAction = MakeAction(TEXT("MistLandDodge"), EInputActionValueType::Boolean);
+    CrouchAction = MakeAction(TEXT("MistLandCrouch"), EInputActionValueType::Boolean);
 
     const auto MapPositive = [this](UInputAction* Action, const FKey& Key)
     {
@@ -105,6 +106,11 @@ void AMistLandPlayerController::BindExplorationInput()
     MapPositive(DodgeAction, EKeys::LeftAlt);
     MapPositive(DodgeAction, EKeys::Gamepad_FaceButton_Right);
 
+    // Toggle crouch. Same action can be called by future mobile HUD controls.
+    MapPositive(CrouchAction, EKeys::LeftControl);
+    MapPositive(CrouchAction, EKeys::C);
+    MapPositive(CrouchAction, EKeys::Gamepad_RightThumbstick);
+
     Enhanced->BindAction(ForwardAction, ETriggerEvent::Triggered, this,
         &AMistLandPlayerController::HandleForward);
     Enhanced->BindAction(RightAction, ETriggerEvent::Triggered, this,
@@ -133,6 +139,8 @@ void AMistLandPlayerController::BindExplorationInput()
         &AMistLandPlayerController::HandleSprintStop);
     Enhanced->BindAction(DodgeAction, ETriggerEvent::Started, this,
         &AMistLandPlayerController::HandleDodge);
+    Enhanced->BindAction(CrouchAction, ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleCrouch);
 
     if (UEnhancedInputLocalPlayerSubsystem* Subsystem =
             LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
@@ -277,5 +285,14 @@ void AMistLandPlayerController::HandleDodge()
             DodgeDirection = FRotationMatrix(YawOnly).GetUnitAxis(EAxis::X);
         }
         ControlledCharacter->RequestDodge(DodgeDirection);
+    }
+}
+
+void AMistLandPlayerController::HandleCrouch()
+{
+    if (AMistLandExplorerCharacter* ControlledCharacter =
+            Cast<AMistLandExplorerCharacter>(GetCharacter()))
+    {
+        ControlledCharacter->ToggleCrouch();
     }
 }

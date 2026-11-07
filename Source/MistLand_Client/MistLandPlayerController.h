@@ -68,6 +68,9 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UInputAction> DodgeAction;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> CrouchAction;
+
     void BindExplorationInput();
     void HandleForward(const FInputActionValue& Value);
     void HandleRight(const FInputActionValue& Value);
@@ -82,4 +85,5 @@ private:
     void HandleSprintStart();
     void HandleSprintStop();
     void HandleDodge();
+    void HandleCrouch();
 };

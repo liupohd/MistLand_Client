@@ -33,6 +33,10 @@ public:
     void SetSprintRequested(bool bRequested);
     void RequestDodge(const FVector& DesiredWorldDirection);
 
+    /** Toggle native CharacterMovement crouch; ready for a future slide state. */
+    UFUNCTION(BlueprintCallable, Category = "MistLand|Traversal")
+    void ToggleCrouch();
+
     /** Local-only camera zoom; does not affect gameplay or server authority. */
     void AdjustCameraZoom(float AxisValue);
 
@@ -89,6 +93,13 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "0"))
     float DodgeImpulse = 900.0f;
 
+    /** Native crouch tuning. Animation must come from the avatar's Anim Blueprint. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "60"))
+    float CrouchMoveSpeed = 240.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "42"))
+    float CrouchCapsuleHalfHeight = 56.0f;
+
 protected:
     /** Camera values are local presentation settings; safe to tune per platform. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Camera", meta=(ClampMin="60", ClampMax="115"))
@@ -102,6 +113,12 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Camera", meta=(ClampMin="100"))
     float CameraZoomMax = 600.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Camera")
+    float CrouchCameraSocketHeight = 48.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Camera", meta=(ClampMin="1"))
+    float CrouchCameraBlendSpeed = 10.0f;
 
 private:
     /** Cosmetic anticipation only. Real sprint velocity stays server-controlled. */
