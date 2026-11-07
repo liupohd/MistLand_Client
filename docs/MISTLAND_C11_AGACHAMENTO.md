@@ -1,3 +1,5 @@
+> **Atualização de escopo — 07/11/2026:** por decisão do criador, **agachamento está temporariamente desativado no gameplay**. C/Ctrl/analógico não devem mudar câmera, colisão nem estado do Manny. O código de crouch, planos de animação MoCap, slide e stealth são preservados para retomada futura. O checkpoint C11 abaixo documenta a implementação anterior, não o estado ativo atual. A habilitação nativa `bCanCrouch` fica `false` e `ToggleCrouch()` retorna imediatamente enquanto estiver desabilitado. Não iniciar retarget nem editar `.uasset` por enquanto.
+
 # MistLand — C11 • Agachamento nativo e base para deslize
 
 ## Entregue neste checkpoint

@@ -45,7 +45,9 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
 
     // Native crouch: capsule clearance and network prediction are handled by
     // CharacterMovement, not a custom RPC or a second movement component.
-    Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
+    // Crouch is intentionally paused until compatible crouch animations exist.
+    // Keep all tuning and code for future reactivation.
+    Movement->GetNavAgentPropertiesRef().bCanCrouch = false;
     Movement->SetCrouchedHalfHeight(CrouchCapsuleHalfHeight);
     Movement->MaxWalkSpeedCrouched = CrouchMoveSpeed;
 
@@ -198,6 +200,13 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
 
 void AMistLandExplorerCharacter::ToggleCrouch()
 {
+    // Temporarily disabled: C/Ctrl/gamepad must not change camera or capsule.
+    // Retain this method for the future crouch + slide + stealth integration.
+    if (!GetCharacterMovement()->CanEverCrouch())
+    {
+        return;
+    }
+
     if (!IsLocallyControlled() && !HasAuthority())
     {
         return;
