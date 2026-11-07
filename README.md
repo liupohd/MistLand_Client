@@ -52,3 +52,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C19 — Câmera de combate e troca pela roda
 [C19 — enquadramento dinâmico do lock-on](docs/MISTLAND_C19_COMBAT_CAMERA.md): FOV/ombro/distância ajustados com interpolação; ao destravar, o zoom livre do jogador é restaurado. Roda do mouse alterna alvos com lock-on e controla zoom sem alvo. Esquiva C18 permanece intacta.
+
+## C20 — Correção de zoom com alvo travado
+[C20 — zoom manual e aproximação automática](docs/MISTLAND_C20_CORRECAO_ZOOM_LOCK.md): a roda controla zoom em qualquer estado; Q/E e D-pad continuam alternando alvos. Com lock-on a câmera aproxima ao chegar perto do alvo (até 185 cm por padrão), mantendo um ajuste manual independente e retornando ao zoom anterior após destravar. Esquiva C18 preservada.

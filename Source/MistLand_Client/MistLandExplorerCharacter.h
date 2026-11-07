@@ -184,8 +184,19 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "60", ClampMax = "115"))
     float TargetLockCameraFov = 86.0f;
 
-    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "0", ClampMax = "0.5"))
-    float TargetLockDistanceZoomFactor = 0.10f;
+    /** On approach, shorten the boom instead of adding target distance. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "100"))
+    float TargetLockCloseReferenceDistance = 1000.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "0", ClampMax = "1"))
+    float TargetLockProximityZoomFactor = 0.30f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "0"))
+    float TargetLockMaximumProximityZoomIn = 210.0f;
+
+    /** Lock-on can frame closer than the regular exploration minimum. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "100"))
+    float TargetLockCameraMinArmLength = 185.0f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "0", ClampMax = "120"))
     float TargetLockShoulderOffset = 30.0f;
@@ -216,8 +227,9 @@ private:
     float TargetLockVisibilityElapsed = 0.0f;
     float TargetLockOcclusionElapsed = 0.0f;
 
-    /** The player's free-camera zoom survives camera-assisted lock-on. */
+    /** Free exploration preference is independent of combat zoom adjustment. */
     float FreeCameraArmLength = 365.0f;
+    float LockedCameraZoomOffset = 0.0f;
     bool bCombatCameraFramingActive = false;
 
     /** Server-authoritative movement stance, NOT a combat target or attack. */
@@ -277,4 +289,5 @@ private:
     void SetLockedCombatTarget(AActor* NewTarget);
     bool IsSelectableCombatTarget(AActor* Candidate) const;
     bool HasCombatTargetLineOfSight(AActor* Candidate) const;
+    float GetCombatCameraDesiredArmLength(const AActor* Target) const;
 };

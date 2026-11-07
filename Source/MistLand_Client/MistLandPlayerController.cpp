@@ -285,16 +285,9 @@ void AMistLandPlayerController::HandleZoom(const FInputActionValue& Value)
             return;
         }
 
-        // Wheel zooms freely while exploring; during lock-on it cycles
-        // targets, leaving the user's preferred exploration zoom intact.
-        if (ControlledCharacter->GetLockedCombatTarget())
-        {
-            ControlledCharacter->CycleCombatTarget(WheelDelta > 0.0f ? 1 : -1);
-        }
-        else
-        {
-            ControlledCharacter->AdjustCameraZoom(WheelDelta);
-        }
+        // Wheel always controls zoom, including with a target locked.
+        // Q/E and gamepad D-pad remain the dedicated target-cycle keys.
+        ControlledCharacter->AdjustCameraZoom(WheelDelta);
     }
 }
 

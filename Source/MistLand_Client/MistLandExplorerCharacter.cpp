@@ -256,12 +256,10 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
             if (bHasLock)
             {
                 bCombatCameraFramingActive = true;
-                const float Distance = FVector::Dist(
-                    GetActorLocation(), FramingTarget->GetActorLocation());
-                const float DesiredArmLength = FMath::Clamp(
-                    FreeCameraArmLength * 0.88f +
-                        Distance * TargetLockDistanceZoomFactor,
-                    CameraZoomMin, CameraZoomMax);
+                // Closer target => visibly closer camera. Manual wheel zoom
+                // remains an additive override while the lock is active.
+                const float DesiredArmLength =
+                    GetCombatCameraDesiredArmLength(FramingTarget);
                 CameraBoom->TargetArmLength = FMath::FInterpTo(
                     CameraBoom->TargetArmLength, DesiredArmLength,
                     DeltaSeconds, TargetLockCameraTransitionSpeed);
@@ -595,6 +593,12 @@ void AMistLandExplorerCharacter::SetLockedCombatTarget(AActor* NewTarget)
     {
         return;
     }
+    // Preserve manual zoom when cycling targets, reset only on entering
+    // or leaving combat lock. Free-camera zoom is never modified by lock.
+    if (!bLocalCombatLockRequested || !NewTarget)
+    {
+        LockedCameraZoomOffset = 0.0f;
+    }
     LockedCombatTarget = NewTarget;
     bLocalCombatLockRequested = NewTarget != nullptr;
     TargetLockVisibilityElapsed = 0.0f;
@@ -736,6 +740,28 @@ void AMistLandExplorerCharacter::PreviewCombatSlotInput(int32 SlotIndex)
     OnLocalCombatSlotPreview(SlotIndex, GetLockedCombatTarget());
 }
 
+float AMistLandExplorerCharacter::GetCombatCameraDesiredArmLength(
+    const AActor* Target) const
+{
+    if (!IsValid(Target))
+    {
+        return FreeCameraArmLength;
+    }
+
+    const float TargetDistance = FVector::Dist(
+        GetActorLocation(), Target->GetActorLocation());
+    const float ProximityZoomIn = FMath::Clamp(
+        (TargetLockCloseReferenceDistance - TargetDistance) *
+            TargetLockProximityZoomFactor,
+        0.0f, TargetLockMaximumProximityZoomIn);
+
+    // The player's manual lock-on offset is independent of the automatic
+    // proximity framing and of their exploration zoom preference.
+    return FMath::Clamp(
+        FreeCameraArmLength - ProximityZoomIn + LockedCameraZoomOffset,
+        TargetLockCameraMinArmLength, CameraZoomMax);
+}
+
 void AMistLandExplorerCharacter::AdjustCameraZoom(float AxisValue)
 {
     if (!IsLocallyControlled() || !CameraBoom || FMath::IsNearlyZero(AxisValue))
@@ -743,9 +769,20 @@ void AMistLandExplorerCharacter::AdjustCameraZoom(float AxisValue)
         return;
     }
 
-    // When camera framing is active (or smoothly restoring), adjust the
-    // player's saved free zoom. Never overwrite that preference with the
-    // temporary lock-on arm length.
+    if (AActor* LockedTarget = GetLockedCombatTarget())
+    {
+        // Wheel input changes the effective lock-on zoom immediately even if
+        // the automatic proximity framing has already reached a clamp.
+        const float CurrentDesired = GetCombatCameraDesiredArmLength(LockedTarget);
+        const float NextDesired = FMath::Clamp(
+            CurrentDesired - AxisValue * 48.0f,
+            TargetLockCameraMinArmLength, CameraZoomMax);
+        LockedCameraZoomOffset += NextDesired - CurrentDesired;
+        return;
+    }
+
+    // Outside lock-on, preserve the exploration zoom (including during the
+    // smooth return after unlocking).
     const float CurrentUserZoom = bCombatCameraFramingActive
         ? FreeCameraArmLength : CameraBoom->TargetArmLength;
     FreeCameraArmLength = FMath::Clamp(
