@@ -179,6 +179,21 @@ O InstanceManager gerencia instâncias/processos. A presença de arenas e masmor
 
 **Critério de qualidade:** a região inicial deve ser divertida mesmo sem teleporte para chefes, sem botões de atividades e sem números inflados. O jogador precisa aprender o mundo e querer explorá-lo.
 
+
+## 12. Furtividade ambiental (diretriz futura, ainda não implementada)
+
+**Decisão de design:** aproveitar o agachamento nativo do personagem como entrada para um sistema de *stealth*, e futuramente distinguir agachar de deslizar. Furtividade não significa invisibilidade automática: o jogador manipula **linha de visão, cobertura, ruído, iluminação, distância, atenção do inimigo e velocidade de locomoção**.
+
+- **Movimento:** andar agachado reduz a assinatura sonora e visual; correr produz mais ruído; deslizar terá ruído inicial alto e poderá chamar a atenção, mas ajuda a escapar e atravessar espaços baixos. A transição correr → deslizar deve ser contextual, não conflitar com o comando normal de agachar.
+- **Cenário:** arbustos, pedras, desníveis, sombras e obstáculos oferecem cobertura quando fisicamente coerentes; o posicionamento importa mais do que um botão de camuflagem. Luz e clima podem alterar percepção, mas sem tornar jogadores permanentemente invisíveis.
+- **IA PvE:** estados claros de patrulha → suspeita/investigação → alerta → procura → retorno; NPCs investigam última posição vista/ouvida. O jogador deve compreender o risco por pistas visuais e sonoras.
+- **Gameplay:** infiltração em fortalezas, resgate de NPCs, caça, emboscadas e caminhos opcionais de exploração. Evitar exigir stealth em todas as classes ou invalidar estilos de combate direto.
+- **MMORPG e segurança:** detecção, informação relevante de cobertura e decisões de IA resolvidas pelo **servidor autoritativo**; cliente só exibe feedback. Separar regras de NPCs das regras de PvP para evitar furtividade sem contrajogo.
+- **Acessibilidade e legibilidade:** feedback de suspeita/alerta, ruído aproximado e risco de exposição; opções de dificuldade e ajustes visuais sem confundir pistas com interface de teleporte.
+- **Animação futura:** estados crouch idle/walk, começar/parar slide, levantar, transição entre superfícies. O mannequin atual é temporário; retarget para MetaHuman deve reaproveitar estados de gameplay e evitar duplicar lógica.
+
+**Sequência pretendida (não concluída):** primeiro validar agachamento/cápsula e animações → construir deslize com física/colisão/predição de rede → protótipo de percepção PvE em uma região real → missões e eventos de furtividade → balanceamento de PvP, mobile e otimização de instâncias. O C11 é apenas o primeiro fundamento físico e **não inclui detecção de IA nem slide**.
+
 ---
 
 Este documento é a referência de visão do MistLand para os próximos checkpoints. Atualizar por decisões explícitas do criador; alterações de balanceamento e escopo devem ser registradas, não presumidas como definitivas.
