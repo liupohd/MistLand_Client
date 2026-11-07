@@ -333,19 +333,19 @@ void AMistLandPlayerController::HandleCrouch()
 
 void AMistLandPlayerController::HandleCombatTarget()
 {
-    if (AMistLandExplorerCharacter* Character =
+    if (AMistLandExplorerCharacter* ControlledCharacter =
             Cast<AMistLandExplorerCharacter>(GetCharacter()))
     {
-        Character->ToggleCombatTargetLock();
+        ControlledCharacter->ToggleCombatTargetLock();
     }
 }
 
 void AMistLandPlayerController::ForwardCombatSlot(int32 SlotIndex)
 {
-    if (AMistLandExplorerCharacter* Character =
+    if (AMistLandExplorerCharacter* ControlledCharacter =
             Cast<AMistLandExplorerCharacter>(GetCharacter()))
     {
-        Character->PreviewCombatSlotInput(SlotIndex);
+        ControlledCharacter->PreviewCombatSlotInput(SlotIndex);
     }
 }
 
