@@ -21,31 +21,55 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
 
     UCharacterMovementComponent* Movement = GetCharacterMovement();
     Movement->bOrientRotationToMovement = true;
-    Movement->RotationRate = FRotator(0.0f, 560.0f, 0.0f);
+    Movement->RotationRate = FRotator(0.0f, 780.0f, 0.0f);
     Movement->MaxWalkSpeed = JogSpeed;
-    Movement->JumpZVelocity = 560.0f;
-    Movement->AirControl = 0.34f;
-    Movement->MaxAcceleration = 1800.0f;
-    Movement->BrakingDecelerationWalking = 1700.0f;
+    Movement->JumpZVelocity = 590.0f;
+    Movement->AirControl = 0.45f;
+    Movement->MaxAcceleration = 2800.0f;
+    Movement->BrakingDecelerationWalking = 2600.0f;
+    Movement->GroundFriction = 7.0f;
+    Movement->bUseSeparateBrakingFriction = true;
+    Movement->BrakingFriction = 7.0f;
+    Movement->BrakingFrictionFactor = 1.0f;
 
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(RootComponent);
-    CameraBoom->TargetArmLength = 350.0f;
-    CameraBoom->SocketOffset = FVector(0.0f, 0.0f, 65.0f);
+    CameraBoom->TargetArmLength = 365.0f;
+    CameraBoom->SocketOffset = FVector(0.0f, 0.0f, 73.0f);
+    CameraBoom->bDoCollisionTest = true;
     CameraBoom->bUsePawnControlRotation = true;
     CameraBoom->bEnableCameraLag = true;
-    CameraBoom->CameraLagSpeed = 11.0f;
+    CameraBoom->CameraLagSpeed = 18.0f;
+    CameraBoom->CameraLagMaxDistance = 45.0f;
+    CameraBoom->bUseCameraLagSubstepping = true;
+    CameraBoom->bEnableCameraRotationLag = false;
 
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->bUsePawnControlRotation = false;
+    FollowCamera->SetFieldOfView(NormalCameraFov);
 }
 
 void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
-    if (!HasAuthority() || DeltaSeconds <= 0.0f)
+    if (DeltaSeconds <= 0.0f)
+    {
+        return;
+    }
+
+    if (IsLocallyControlled() && FollowCamera)
+    {
+        const bool bRunningLocally = (bIsSprinting || bLocalSprintHeld)
+            && CurrentStamina > KINDA_SMALL_NUMBER
+            && GetVelocity().SizeSquared2D() > FMath::Square(50.0f);
+        const float TargetFov = bRunningLocally ? SprintCameraFov : NormalCameraFov;
+        FollowCamera->SetFieldOfView(FMath::FInterpTo(
+            FollowCamera->FieldOfView, TargetFov, DeltaSeconds, 7.0f));
+    }
+
+    if (!HasAuthority())
     {
         return;
     }
@@ -84,6 +108,11 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
 
 void AMistLandExplorerCharacter::SetSprintRequested(bool bRequested)
 {
+    if (IsLocallyControlled())
+    {
+        bLocalSprintHeld = bRequested;
+    }
+
     if (HasAuthority())
     {
         bSprintRequested = bRequested;
@@ -99,27 +128,27 @@ void AMistLandExplorerCharacter::ServerSetSprintRequested_Implementation(bool bR
     bSprintRequested = bRequested;
 }
 
-void AMistLandExplorerCharacter::RequestDodge()
+void AMistLandExplorerCharacter::RequestDodge(const FVector& DesiredWorldDirection)
 {
     if (HasAuthority())
     {
-        PerformDodgeOnServer();
+        PerformDodgeOnServer(DesiredWorldDirection);
     }
     else if (IsLocallyControlled())
     {
-        ServerRequestDodge();
+        ServerRequestDodge(DesiredWorldDirection);
     }
 }
 
-void AMistLandExplorerCharacter::ServerRequestDodge_Implementation()
+void AMistLandExplorerCharacter::ServerRequestDodge_Implementation(FVector DesiredWorldDirection)
 {
-    PerformDodgeOnServer();
+    PerformDodgeOnServer(DesiredWorldDirection);
 }
 
-void AMistLandExplorerCharacter::PerformDodgeOnServer()
+void AMistLandExplorerCharacter::PerformDodgeOnServer(const FVector& DesiredWorldDirection)
 {
     if (!HasAuthority() || !GetCharacterMovement()->IsMovingOnGround()
-        || CurrentStamina < DodgeStaminaCost)
+        || CurrentStamina < DodgeStaminaCost || DesiredWorldDirection.ContainsNaN())
     {
         return;
     }
@@ -130,7 +159,9 @@ void AMistLandExplorerCharacter::PerformDodgeOnServer()
         return;
     }
 
-    FVector Direction = GetVelocity().GetSafeNormal2D();
+    // The owning player chooses the direction. The server controls impulse,
+    // cooldown, stamina cost, and the allowed horizontal plane.
+    FVector Direction = DesiredWorldDirection.GetSafeNormal2D();
     if (Direction.IsNearlyZero())
     {
         Direction = GetActorForwardVector().GetSafeNormal2D();
@@ -177,4 +208,16 @@ void AMistLandExplorerCharacter::GetLifetimeReplicatedProps(
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME_CONDITION(AMistLandExplorerCharacter, CurrentStamina, COND_OwnerOnly);
     DOREPLIFETIME(AMistLandExplorerCharacter, bIsSprinting);
+}
+
+void AMistLandExplorerCharacter::AdjustCameraZoom(float AxisValue)
+{
+    if (!IsLocallyControlled() || !CameraBoom || FMath::IsNearlyZero(AxisValue))
+    {
+        return;
+    }
+
+    CameraBoom->TargetArmLength = FMath::Clamp(
+        CameraBoom->TargetArmLength - AxisValue * 48.0f,
+        CameraZoomMin, CameraZoomMax);
 }

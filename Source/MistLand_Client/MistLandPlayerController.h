@@ -27,6 +27,14 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+    /** Degrees per mouse pixel; independent from frame rate. */
+    UPROPERTY(EditDefaultsOnly, Category="MistLand|Input", meta=(ClampMin="0.01", ClampMax="2.0"))
+    float MouseDegreesPerPixel = 0.20f;
+
+    /** Maximum analog look rate in degrees/second. */
+    UPROPERTY(EditDefaultsOnly, Category="MistLand|Input", meta=(ClampMin="10", ClampMax="360"))
+    float StickDegreesPerSecond = 130.0f;
+
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> ExplorationContext;
 
@@ -37,10 +45,19 @@ private:
     TObjectPtr<UInputAction> RightAction;
 
     UPROPERTY(Transient)
-    TObjectPtr<UInputAction> TurnAction;
+    TObjectPtr<UInputAction> MouseYawAction;
 
     UPROPERTY(Transient)
-    TObjectPtr<UInputAction> LookUpAction;
+    TObjectPtr<UInputAction> MousePitchAction;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> StickYawAction;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> StickPitchAction;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> ZoomAction;
 
     UPROPERTY(Transient)
     TObjectPtr<UInputAction> JumpAction;
@@ -54,8 +71,12 @@ private:
     void BindExplorationInput();
     void HandleForward(const FInputActionValue& Value);
     void HandleRight(const FInputActionValue& Value);
-    void HandleTurn(const FInputActionValue& Value);
-    void HandleLookUp(const FInputActionValue& Value);
+    void HandleMouseYaw(const FInputActionValue& Value);
+    void HandleMousePitch(const FInputActionValue& Value);
+    void HandleStickYaw(const FInputActionValue& Value);
+    void HandleStickPitch(const FInputActionValue& Value);
+    void HandleZoom(const FInputActionValue& Value);
+    void ApplyCameraDelta(float YawDelta, float PitchDelta);
     void HandleJumpStart();
     void HandleJumpStop();
     void HandleSprintStart();

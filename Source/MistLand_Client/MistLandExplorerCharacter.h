@@ -26,7 +26,10 @@ public:
 
     /** Called by the locally controlled player. */
     void SetSprintRequested(bool bRequested);
-    void RequestDodge();
+    void RequestDodge(const FVector& DesiredWorldDirection);
+
+    /** Local-only camera zoom; does not affect gameplay or server authority. */
+    void AdjustCameraZoom(float AxisValue);
 
     UFUNCTION(BlueprintPure, Category = "MistLand|Traversal")
     float GetStaminaFraction() const;
@@ -46,10 +49,10 @@ protected:
 
     /** Tunable movement budget; do not attach equipment power to these values. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "100"))
-    float JogSpeed = 440.0f;
+    float JogSpeed = 500.0f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "100"))
-    float SprintSpeed = 650.0f;
+    float SprintSpeed = 720.0f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "1"))
     float MaxStamina = 100.0f;
@@ -70,9 +73,26 @@ protected:
     float DodgeCooldown = 0.85f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "0"))
-    float DodgeImpulse = 850.0f;
+    float DodgeImpulse = 900.0f;
+
+protected:
+    /** Camera values are local presentation settings; safe to tune per platform. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Camera", meta=(ClampMin="60", ClampMax="115"))
+    float NormalCameraFov = 83.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Camera", meta=(ClampMin="60", ClampMax="115"))
+    float SprintCameraFov = 92.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Camera", meta=(ClampMin="100"))
+    float CameraZoomMin = 260.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Camera", meta=(ClampMin="100"))
+    float CameraZoomMax = 600.0f;
 
 private:
+    /** Cosmetic anticipation only. Real sprint velocity stays server-controlled. */
+    bool bLocalSprintHeld = false;
+
     /** Only the owner needs precise stamina data. */
     UPROPERTY(Replicated)
     float CurrentStamina = 100.0f;
@@ -93,8 +113,8 @@ private:
     void ServerSetSprintRequested(bool bRequested);
 
     UFUNCTION(Server, Reliable)
-    void ServerRequestDodge();
+    void ServerRequestDodge(FVector DesiredWorldDirection);
 
-    void PerformDodgeOnServer();
+    void PerformDodgeOnServer(const FVector& DesiredWorldDirection);
     void ApplyMovementSpeed();
 };

@@ -57,8 +57,11 @@ void AMistLandPlayerController::BindExplorationInput()
 
     ForwardAction = MakeAction(TEXT("MistLandMoveForward"), EInputActionValueType::Axis1D);
     RightAction = MakeAction(TEXT("MistLandMoveRight"), EInputActionValueType::Axis1D);
-    TurnAction = MakeAction(TEXT("MistLandCameraYaw"), EInputActionValueType::Axis1D);
-    LookUpAction = MakeAction(TEXT("MistLandCameraPitch"), EInputActionValueType::Axis1D);
+    MouseYawAction = MakeAction(TEXT("MistLandMouseYaw"), EInputActionValueType::Axis1D);
+    MousePitchAction = MakeAction(TEXT("MistLandMousePitch"), EInputActionValueType::Axis1D);
+    StickYawAction = MakeAction(TEXT("MistLandStickYaw"), EInputActionValueType::Axis1D);
+    StickPitchAction = MakeAction(TEXT("MistLandStickPitch"), EInputActionValueType::Axis1D);
+    ZoomAction = MakeAction(TEXT("MistLandCameraZoom"), EInputActionValueType::Axis1D);
     JumpAction = MakeAction(TEXT("MistLandJump"), EInputActionValueType::Boolean);
     SprintAction = MakeAction(TEXT("MistLandSprint"), EInputActionValueType::Boolean);
     DodgeAction = MakeAction(TEXT("MistLandDodge"), EInputActionValueType::Boolean);
@@ -87,10 +90,13 @@ void AMistLandPlayerController::BindExplorationInput()
     MapNegative(RightAction, EKeys::Left);
     MapPositive(RightAction, EKeys::Gamepad_LeftX);
 
-    MapPositive(TurnAction, EKeys::MouseX);
-    MapPositive(TurnAction, EKeys::Gamepad_RightX);
-    MapNegative(LookUpAction, EKeys::MouseY);
-    MapPositive(LookUpAction, EKeys::Gamepad_RightY);
+    // Mouse reports delta per frame; stick reports a continuous axis.
+    // Handle them separately so stick speed is frame-rate independent.
+    MapPositive(MouseYawAction, EKeys::MouseX);
+    MapNegative(MousePitchAction, EKeys::MouseY);
+    MapPositive(StickYawAction, EKeys::Gamepad_RightX);
+    MapPositive(StickPitchAction, EKeys::Gamepad_RightY);
+    MapPositive(ZoomAction, EKeys::MouseWheelAxis);
 
     MapPositive(JumpAction, EKeys::SpaceBar);
     MapPositive(JumpAction, EKeys::Gamepad_FaceButton_Bottom);
@@ -103,10 +109,16 @@ void AMistLandPlayerController::BindExplorationInput()
         &AMistLandPlayerController::HandleForward);
     Enhanced->BindAction(RightAction, ETriggerEvent::Triggered, this,
         &AMistLandPlayerController::HandleRight);
-    Enhanced->BindAction(TurnAction, ETriggerEvent::Triggered, this,
-        &AMistLandPlayerController::HandleTurn);
-    Enhanced->BindAction(LookUpAction, ETriggerEvent::Triggered, this,
-        &AMistLandPlayerController::HandleLookUp);
+    Enhanced->BindAction(MouseYawAction, ETriggerEvent::Triggered, this,
+        &AMistLandPlayerController::HandleMouseYaw);
+    Enhanced->BindAction(MousePitchAction, ETriggerEvent::Triggered, this,
+        &AMistLandPlayerController::HandleMousePitch);
+    Enhanced->BindAction(StickYawAction, ETriggerEvent::Triggered, this,
+        &AMistLandPlayerController::HandleStickYaw);
+    Enhanced->BindAction(StickPitchAction, ETriggerEvent::Triggered, this,
+        &AMistLandPlayerController::HandleStickPitch);
+    Enhanced->BindAction(ZoomAction, ETriggerEvent::Triggered, this,
+        &AMistLandPlayerController::HandleZoom);
     Enhanced->BindAction(JumpAction, ETriggerEvent::Started, this,
         &AMistLandPlayerController::HandleJumpStart);
     Enhanced->BindAction(JumpAction, ETriggerEvent::Completed, this,
@@ -166,14 +178,57 @@ void AMistLandPlayerController::HandleRight(const FInputActionValue& Value)
     }
 }
 
-void AMistLandPlayerController::HandleTurn(const FInputActionValue& Value)
+void AMistLandPlayerController::ApplyCameraDelta(float YawDelta, float PitchDelta)
 {
-    AddYawInput(Value.Get<float>() * 0.9f);
+    if (!IsLocalController())
+    {
+        return;
+    }
+
+    FRotator UpdatedRotation = GetControlRotation();
+    UpdatedRotation.Yaw = FRotator::NormalizeAxis(UpdatedRotation.Yaw + YawDelta);
+    UpdatedRotation.Pitch = FMath::Clamp(
+        FRotator::NormalizeAxis(UpdatedRotation.Pitch) + PitchDelta,
+        -68.0f, 52.0f);
+    UpdatedRotation.Roll = 0.0f;
+    SetControlRotation(UpdatedRotation);
 }
 
-void AMistLandPlayerController::HandleLookUp(const FInputActionValue& Value)
+void AMistLandPlayerController::HandleMouseYaw(const FInputActionValue& Value)
 {
-    AddPitchInput(Value.Get<float>() * 0.75f);
+    ApplyCameraDelta(Value.Get<float>() * MouseDegreesPerPixel, 0.0f);
+}
+
+void AMistLandPlayerController::HandleMousePitch(const FInputActionValue& Value)
+{
+    ApplyCameraDelta(0.0f, Value.Get<float>() * MouseDegreesPerPixel);
+}
+
+void AMistLandPlayerController::HandleStickYaw(const FInputActionValue& Value)
+{
+    if (const UWorld* World = GetWorld())
+    {
+        ApplyCameraDelta(Value.Get<float>() * StickDegreesPerSecond
+            * World->GetDeltaSeconds(), 0.0f);
+    }
+}
+
+void AMistLandPlayerController::HandleStickPitch(const FInputActionValue& Value)
+{
+    if (const UWorld* World = GetWorld())
+    {
+        ApplyCameraDelta(0.0f, Value.Get<float>() * StickDegreesPerSecond
+            * World->GetDeltaSeconds());
+    }
+}
+
+void AMistLandPlayerController::HandleZoom(const FInputActionValue& Value)
+{
+    if (AMistLandExplorerCharacter* ControlledCharacter =
+            Cast<AMistLandExplorerCharacter>(GetCharacter()))
+    {
+        ControlledCharacter->AdjustCameraZoom(Value.Get<float>());
+    }
 }
 
 void AMistLandPlayerController::HandleJumpStart()
@@ -215,6 +270,12 @@ void AMistLandPlayerController::HandleDodge()
     if (AMistLandExplorerCharacter* ControlledCharacter =
             Cast<AMistLandExplorerCharacter>(GetCharacter()))
     {
-        ControlledCharacter->RequestDodge();
+        FVector DodgeDirection = ControlledCharacter->GetLastMovementInputVector();
+        if (DodgeDirection.IsNearlyZero())
+        {
+            const FRotator YawOnly(0.0f, GetControlRotation().Yaw, 0.0f);
+            DodgeDirection = FRotationMatrix(YawOnly).GetUnitAxis(EAxis::X);
+        }
+        ControlledCharacter->RequestDodge(DodgeDirection);
     }
 }

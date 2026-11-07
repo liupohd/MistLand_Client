@@ -20,5 +20,8 @@ O InstanceManager do backend usa MISTLAND_UNREAL_SERVER_EXE para localizar o exe
 ## Visao e diretrizes de design
 A referencia para os proximos checkpoints esta em [docs/MISTLAND_VISAO_E_DIRETRIZES.md](docs/MISTLAND_VISAO_E_DIRETRIZES.md): varios mundos culturais enormes, exploracao fisica sem teleportes de menu para chefes, gameplay de aventura, eventos condicionais e persistentes, reciclagem dos sistemas originais, anti-P2W e controle da inflacao de poder. Este texto e planejamento, nao uma lista de funcionalidades ja entregues.
 
+## C09 — Ajuste do controle e da câmera
+[C09 — Polimento de movimento](docs/MISTLAND_C09_MOVIMENTO.md): perfil de aceleração/frenagem, controle direcional, zoom, câmera responsiva, sensibilidade independente de frame rate para mouse e controle e esquiva direcionável com validação do servidor. **Sem compilação C09 local confirmada; sem modelo/animacao 3D.**
+
 ## Checkpoint de desenvolvimento
 [C08 — Base de exploracao](docs/MISTLAND_C08_EXPLORACAO.md): CharacterMovement nativo, camera, Enhanced Input, salto, sprint, esquiva e stamina autoritativa. **Compilacao C08 ainda nao confirmada localmente**, requer sincronizar e abrir na Unreal. Ainda sem mesh/animacao, HUD de toque, integracao de login ou dedicado empacotado. Sem projetos, branches ou sistemas de teste paralelos.
