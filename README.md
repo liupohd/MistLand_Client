@@ -1,20 +1,21 @@
-# MistLand Client — Unreal Engine 5.8
+# MistLand Client — Unreal Engine 5.8 (C06)
 
-**Checkpoint C01 — 2026-11-06: base multiplataforma e referencias originais.**
+Novo projeto nativo Unreal para Windows PC, Android e iOS. Gameplay autoritativo em Dedicated Server Unreal, backend modular independente no repositorio MistLand_Server.
 
-- Cliente novo em Unreal Engine 5.8, C++ e Blueprints.
-- Plataformas-alvo: Windows PC, Android e iOS, com qualidade e interface adaptadas por plataforma.
-- Gameplay em servidor dedicado Unreal, autoritativo e compartilhado entre as plataformas.
-- MetaHuman planejado para o sistema de personagens, sujeito a otimizacoes para mobile.
-- Referencia original (somente leitura): [MistLand_client no Drive](https://drive.google.com/drive/folders/1MNH3b4CupIHGVauCfI_1LAyOssnd3T6d), incluindo `u3d_xmad/Assets/Game`, scripts e Lua.
-- Codigo original servira para entender regras, UI e fluxos; implementacoes na Unreal serao nativas e adaptadas.
+## Integracao GameWorld ↔ InstanceManager
+O arquivo MistLand_ClientServer.Target.cs configura o alvo dedicado. O GameMode nativo AMistLandWorldGameMode e selecionado no servidor pela chave GlobalDefaultServerGameMode em Config/DefaultEngine.ini.
 
-## Regras de desenvolvimento
-- Trabalhar diretamente na branch `main` com commits usados como checkpoints.
-- Implementar no projeto definitivo; nao criar projetos, branches ou sistemas de teste paralelos.
-- Compilar e testar na maquina de desenvolvimento antes de declarar um sistema funcional.
-- Preservar os projetos originais apenas como referencia, evitando importar dependencias Unity/Lua diretamente para Unreal sem adaptacao.
-- Checkpoint documental: nao significa que integracao, compilacao ou gameplay estejam validados.
+Quando o mapa de um Dedicated Server chega a StartPlay, esse GameMode le os argumentos -InstanceId, -port e -InstanceToken fornecidos pelo InstanceManager e envia READY para 127.0.0.1:42030. Aguarda a resposta READY_ACK. O codigo nao tenta registrar instancias de clientes comuns.
 
-## Estado deste checkpoint
-Estrutura inicial do projeto Unreal publicada. Os sistemas antigos ainda nao foram portados, e nenhum sistema multiplayer foi validado neste checkpoint.
+**Importante:** StartPlay indica que a logica do GameMode comecou, nao comprova que o mundo esta acessivel pela rede externa. O servidor precisa ser compilado e ter seu mapa com conteudo preparado (cook). O projeto ainda nao tem um mapa de MMORPG definitivo publicado no GitHub e nao implementa personagens, gameplay ou login autenticado.
+
+## Compilacao dedicada
+A documentacao oficial da Unreal 5.8 para Dedicated Servers orienta usar uma versao da Unreal compilada a partir do codigo-fonte. Depois de vincular o .uproject a engine fonte e definir um mapa do jogo em Project Settings > Maps & Modes > Server Default Map, selecione Development Server e compile o alvo MistLand_ClientServer. Cook do conteudo de servidor e empacotamento sao necessarios.
+
+O InstanceManager do backend usa MISTLAND_UNREAL_SERVER_EXE para localizar o executavel empacotado se ele nao estiver no diretorio dos servicos. Nao copie apenas o .exe se o pacote depende de outros arquivos.
+
+## Referencia original
+[Cliente Unity/Lua no Drive](https://drive.google.com/drive/folders/1MNH3b4CupIHGVauCfI_1LAyOssnd3T6d), [servidor original](https://drive.google.com/drive/folders/1ijPrDOJjCa81KInbKTTZGwIhN5o1Xkzo) e [sistema web e SQL](https://drive.google.com/drive/folders/1lNZt5LVW_LCDcNGboiV5j082x1jZ7Y1n) sao referencia para reimplementacao nativa.
+
+## Status
+C06 publicado na main, sem projetos, branches ou sistemas de teste paralelos. O novo GameMode precisa ser compilado no Unreal Editor da maquina do desenvolvedor. A integracao READY so sera validada depois de gerar e iniciar um Dedicated Server com mapa.
