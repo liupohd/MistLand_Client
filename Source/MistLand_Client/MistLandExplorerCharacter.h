@@ -2,16 +2,20 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "UObject/SoftObjectPtr.h"
 #include "MistLandExplorerCharacter.generated.h"
 
 class UCameraComponent;
 class USpringArmComponent;
+class USkeletalMesh;
+class UAnimInstance;
 
 /**
  * Native exploration character used by the real MistLand world.
  * ACharacterMovementComponent owns standard predicted walking and jumping.
  * Special actions and stamina are validated on the authoritative world server.
- * Visual/avatar mesh will be assigned by a future character Blueprint.
+ * Optional engine mannequin visuals keep gameplay independent of avatar choice.
+ * A custom Blueprint or MetaHuman can replace the placeholder mesh later.
  */
 UCLASS(Blueprintable)
 class MISTLAND_CLIENT_API AMistLandExplorerCharacter : public ACharacter
@@ -21,6 +25,7 @@ class MISTLAND_CLIENT_API AMistLandExplorerCharacter : public ACharacter
 public:
     AMistLandExplorerCharacter();
 
+    virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -41,6 +46,15 @@ public:
     bool IsSprinting() const { return bIsSprinting; }
 
 protected:
+    /** Temporary visual defaults from the Unreal Third Person content pack.
+     * If a subclass already assigns a mesh, we never replace it.
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Preview Character")
+    TSoftObjectPtr<USkeletalMesh> PreviewCharacterMesh;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Preview Character")
+    TSoftClassPtr<UAnimInstance> PreviewCharacterAnimClass;
+
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "MistLand|Camera")
     TObjectPtr<USpringArmComponent> CameraBoom;
 

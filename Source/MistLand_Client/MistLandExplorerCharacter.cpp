@@ -1,13 +1,24 @@
 #include "MistLandExplorerCharacter.h"
 
+#include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "UObject/SoftObjectPath.h"
 #include "Net/UnrealNetwork.h"
 
 AMistLandExplorerCharacter::AMistLandExplorerCharacter()
 {
+    // Purely temporary preview resources from Epic's Third Person content pack.
+    // Soft references keep the class compilable even before those assets are added.
+    PreviewCharacterMesh = TSoftObjectPtr<USkeletalMesh>(
+        FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny.SKM_Manny")));
+    PreviewCharacterAnimClass = TSoftClassPtr<UAnimInstance>(
+        FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C")));
+
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
     SetReplicateMovement(true);
@@ -48,6 +59,49 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->bUsePawnControlRotation = false;
     FollowCamera->SetFieldOfView(NormalCameraFov);
+}
+
+void AMistLandExplorerCharacter::BeginPlay()
+{
+    Super::BeginPlay();
+
+    // Dedicated servers only simulate the character; they do not load preview visuals.
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    USkeletalMeshComponent* CharacterMeshComponent = GetMesh();
+    if (!CharacterMeshComponent || CharacterMeshComponent->GetSkeletalMeshAsset())
+    {
+        // Leave any already configured real character / future MetaHuman untouched.
+        return;
+    }
+
+    USkeletalMesh* TemporaryMesh = PreviewCharacterMesh.LoadSynchronous();
+    if (!TemporaryMesh)
+    {
+        UE_LOG(LogTemp, Display,
+            TEXT("MistLand: Manny indisponivel. Adicione o pack Third Person ao projeto."));
+        return;
+    }
+
+    CharacterMeshComponent->SetSkeletalMeshAsset(TemporaryMesh);
+    CharacterMeshComponent->SetRelativeLocationAndRotation(
+        FVector(0.0f, 0.0f, -89.0f), FRotator(0.0f, -90.0f, 0.0f));
+
+    if (!CharacterMeshComponent->GetAnimClass())
+    {
+        if (UClass* TemporaryAnimClass = PreviewCharacterAnimClass.LoadSynchronous())
+        {
+            CharacterMeshComponent->SetAnimInstanceClass(TemporaryAnimClass);
+        }
+        else
+        {
+            UE_LOG(LogTemp, Warning,
+                TEXT("MistLand: ABP_Manny nao encontrado; corpo carregado sem animacoes."));
+        }
+    }
 }
 
 void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
