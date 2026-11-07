@@ -93,7 +93,7 @@ void AMistLandPlayerController::BindExplorationInput()
     // Mouse reports delta per frame; stick reports a continuous axis.
     // Handle them separately so stick speed is frame-rate independent.
     MapPositive(MouseYawAction, EKeys::MouseX);
-    MapNegative(MousePitchAction, EKeys::MouseY);
+    MapPositive(MousePitchAction, EKeys::MouseY);
     MapPositive(StickYawAction, EKeys::Gamepad_RightX);
     MapPositive(StickPitchAction, EKeys::Gamepad_RightY);
     MapPositive(ZoomAction, EKeys::MouseWheelAxis);
