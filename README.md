@@ -20,6 +20,9 @@ O InstanceManager do backend usa MISTLAND_UNREAL_SERVER_EXE para localizar o exe
 ## Visao e diretrizes de design
 A referencia para os proximos checkpoints esta em [docs/MISTLAND_VISAO_E_DIRETRIZES.md](docs/MISTLAND_VISAO_E_DIRETRIZES.md): varios mundos culturais enormes, exploracao fisica sem teleportes de menu para chefes, gameplay de aventura, eventos condicionais e persistentes, reciclagem dos sistemas originais, anti-P2W e controle da inflacao de poder. Este texto e planejamento, nao uma lista de funcionalidades ja entregues.
 
+## L00 — Retomada do porte original
+[Plano de migração do cliente original](docs/MISTLAND_PORTE_LEGADO.md): auditoria inicial das regras reais de inventário, equipamentos e skills, alinhada ao backend. Sem novas mecânicas paralelas nem novos assets; este checkpoint ainda não implementa gameplay legado.
+
 ## C13 — Agachamento temporariamente desativado
 Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, sem apagar o código nem as ideias de slide/stealth. Com `CharacterMovement.bCanCrouch=false`, C/Ctrl não altera a câmera ou a colisão. Para voltar a integrar as animações, reabilitar o recurso e validar multiplayer no PC; não há novos `.uasset` neste commit.
 
