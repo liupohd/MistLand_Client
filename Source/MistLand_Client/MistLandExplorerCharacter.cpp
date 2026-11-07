@@ -85,6 +85,12 @@ void AMistLandExplorerCharacter::BeginPlay()
         NormalBrakingDecelerationWalking = Movement->BrakingDecelerationWalking;
         bDodgeMovementDefaultsCaptured = true;
     }
+    if (CameraBoom)
+    {
+        // Blueprint camera settings remain the player's preferred free zoom.
+        FreeCameraArmLength = FMath::Clamp(
+            CameraBoom->TargetArmLength, CameraZoomMin, CameraZoomMax);
+    }
 
     // Dedicated servers only simulate the character; they do not load preview visuals.
     if (GetNetMode() == NM_DedicatedServer)
@@ -161,10 +167,6 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
             && !bIsCrouched && !GetCharacterMovement()->bWantsToCrouch
             && CurrentStamina > KINDA_SMALL_NUMBER
             && GetVelocity().SizeSquared2D() > FMath::Square(50.0f);
-        const float TargetFov = bRunningLocally ? SprintCameraFov : NormalCameraFov;
-        FollowCamera->SetFieldOfView(FMath::FInterpTo(
-            FollowCamera->FieldOfView, TargetFov, DeltaSeconds, 7.0f));
-
         // Smooth only the local camera; collision/crouch is native and replicated.
         const float TargetSocketHeight = bIsCrouched
             ? CrouchCameraSocketHeight : 73.0f;
@@ -226,6 +228,54 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
                             OwningController->SetControlRotation(AimRotation);
                         }
                     }
+                }
+            }
+        }
+
+        // The target may have disappeared or become occluded above. Evaluate
+        // framing after validation so losing the lock restores free-camera UX.
+        AActor* FramingTarget = bLocalCombatLockRequested
+            ? GetLockedCombatTarget() : nullptr;
+        const bool bHasLock = FramingTarget != nullptr;
+        const float TargetFov = bRunningLocally ? SprintCameraFov
+            : (bHasLock ? TargetLockCameraFov : NormalCameraFov);
+        FollowCamera->SetFieldOfView(FMath::FInterpTo(
+            FollowCamera->FieldOfView, TargetFov, DeltaSeconds,
+            TargetLockCameraTransitionSpeed));
+
+        if (CameraBoom)
+        {
+            // A small shoulder shift keeps the pawn and target separated
+            // visually. Spring arm's native collision adjustment stays active.
+            const float DesiredShoulderOffset =
+                bHasLock ? TargetLockShoulderOffset : 0.0f;
+            CameraBoom->SocketOffset.Y = FMath::FInterpTo(
+                CameraBoom->SocketOffset.Y, DesiredShoulderOffset,
+                DeltaSeconds, TargetLockCameraTransitionSpeed);
+
+            if (bHasLock)
+            {
+                bCombatCameraFramingActive = true;
+                const float Distance = FVector::Dist(
+                    GetActorLocation(), FramingTarget->GetActorLocation());
+                const float DesiredArmLength = FMath::Clamp(
+                    FreeCameraArmLength * 0.88f +
+                        Distance * TargetLockDistanceZoomFactor,
+                    CameraZoomMin, CameraZoomMax);
+                CameraBoom->TargetArmLength = FMath::FInterpTo(
+                    CameraBoom->TargetArmLength, DesiredArmLength,
+                    DeltaSeconds, TargetLockCameraTransitionSpeed);
+            }
+            else if (bCombatCameraFramingActive)
+            {
+                CameraBoom->TargetArmLength = FMath::FInterpTo(
+                    CameraBoom->TargetArmLength, FreeCameraArmLength,
+                    DeltaSeconds, TargetLockCameraTransitionSpeed);
+                if (FMath::IsNearlyEqual(
+                    CameraBoom->TargetArmLength, FreeCameraArmLength, 1.0f))
+                {
+                    CameraBoom->TargetArmLength = FreeCameraArmLength;
+                    bCombatCameraFramingActive = false;
                 }
             }
         }
@@ -693,7 +743,15 @@ void AMistLandExplorerCharacter::AdjustCameraZoom(float AxisValue)
         return;
     }
 
-    CameraBoom->TargetArmLength = FMath::Clamp(
-        CameraBoom->TargetArmLength - AxisValue * 48.0f,
-        CameraZoomMin, CameraZoomMax);
+    // When camera framing is active (or smoothly restoring), adjust the
+    // player's saved free zoom. Never overwrite that preference with the
+    // temporary lock-on arm length.
+    const float CurrentUserZoom = bCombatCameraFramingActive
+        ? FreeCameraArmLength : CameraBoom->TargetArmLength;
+    FreeCameraArmLength = FMath::Clamp(
+        CurrentUserZoom - AxisValue * 48.0f, CameraZoomMin, CameraZoomMax);
+    if (!bCombatCameraFramingActive)
+    {
+        CameraBoom->TargetArmLength = FreeCameraArmLength;
+    }
 }

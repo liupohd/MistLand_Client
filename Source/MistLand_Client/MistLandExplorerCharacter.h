@@ -180,6 +180,19 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat", meta = (ClampMin = "1"))
     float TargetLockCameraBlendSpeed = 7.0f;
 
+    /** Lock-on framing only: all values are presentation, not ability ranges. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "60", ClampMax = "115"))
+    float TargetLockCameraFov = 86.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "0", ClampMax = "0.5"))
+    float TargetLockDistanceZoomFactor = 0.10f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "0", ClampMax = "120"))
+    float TargetLockShoulderOffset = 30.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat|Camera", meta = (ClampMin = "1"))
+    float TargetLockCameraTransitionSpeed = 6.0f;
+
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat")
     float TargetLockAimHeight = 70.0f;
 
@@ -202,6 +215,10 @@ private:
     bool bLocalCombatLockRequested = false;
     float TargetLockVisibilityElapsed = 0.0f;
     float TargetLockOcclusionElapsed = 0.0f;
+
+    /** The player's free-camera zoom survives camera-assisted lock-on. */
+    float FreeCameraArmLength = 365.0f;
+    bool bCombatCameraFramingActive = false;
 
     /** Server-authoritative movement stance, NOT a combat target or attack. */
     UPROPERTY(ReplicatedUsing = OnRep_CombatStrafing)

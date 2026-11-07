@@ -279,7 +279,22 @@ void AMistLandPlayerController::HandleZoom(const FInputActionValue& Value)
     if (AMistLandExplorerCharacter* ControlledCharacter =
             Cast<AMistLandExplorerCharacter>(GetCharacter()))
     {
-        ControlledCharacter->AdjustCameraZoom(Value.Get<float>());
+        const float WheelDelta = Value.Get<float>();
+        if (FMath::IsNearlyZero(WheelDelta))
+        {
+            return;
+        }
+
+        // Wheel zooms freely while exploring; during lock-on it cycles
+        // targets, leaving the user's preferred exploration zoom intact.
+        if (ControlledCharacter->GetLockedCombatTarget())
+        {
+            ControlledCharacter->CycleCombatTarget(WheelDelta > 0.0f ? 1 : -1);
+        }
+        else
+        {
+            ControlledCharacter->AdjustCameraZoom(WheelDelta);
+        }
     }
 }
 

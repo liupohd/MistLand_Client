@@ -49,3 +49,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C17 — Esquiva com deslocamento sustentado
 [Esquiva C17](docs/MISTLAND_C17_ESQUIVA_DISTANCIA.md): além de elevar o impulso horizontal para 2500, mantém frenagem de chão reduzida por 0,42 s durante a esquiva autorizada pelo servidor; restaura os valores anteriores automaticamente. Cooldown e stamina permanecem iguais. Teste no PIE e multiplayer pendente.
+
+## C19 — Câmera de combate e troca pela roda
+[C19 — enquadramento dinâmico do lock-on](docs/MISTLAND_C19_COMBAT_CAMERA.md): FOV/ombro/distância ajustados com interpolação; ao destravar, o zoom livre do jogador é restaurado. Roda do mouse alterna alvos com lock-on e controla zoom sem alvo. Esquiva C18 permanece intacta.
