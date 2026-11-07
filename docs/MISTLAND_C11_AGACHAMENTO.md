@@ -9,6 +9,47 @@
 - **Interações:** sprint e esquiva não ativam enquanto agachado. Na hora de levantar, a Unreal verifica se há espaço livre sobre o personagem (por exemplo, um teto baixo). Agachar exige contato com o chão.
 - **Deslize:** ainda NÃO implementado. A intenção é no futuro diferenciar `Ctrl` + sprint/velocidade alta (slide) de `Ctrl` em velocidade normal (crouch), respeitando geometria, stamina, cooldown e servidor.
 
+## C12: Integração visual do agachamento (preparação de C++ e roteiro local)
+
+**Status:** código de leitura de estado publicado; a animação visual **ainda exige integração local de assets .uasset no editor**. Não apresentar esta etapa como animação final já concluída.
+
+### Fonte das animações
+
+O pacote padrão de Third Person na UE5.8 fornece `ABP_Unarmed` para idle/caminhada/corrida/salto, **mas não contém clipes de agachamento prontos** no template base. Uma fonte gratuita identificada e verificável é:
+
+- [MoCap Online Free Animation Pack — Fab](https://www.fab.com/listings/64c53af0-dcb7-4483-9d65-5cbc84bd9a93): `Crouch_Idle_V2` e `CrouchWalk_F`, ambos da lista oficial de recursos oferecidos pelo pacote. A própria página informa que a transferência ao esqueleto UE5 Manny requer IK Retargeter/retarget adequado; não presumir compatibilidade direta.
+
+Não iniciar compra, download ou importação de assets na conta do desenvolvedor sem ele realizar os passos no Fab/Unreal.
+
+### Exposição nativa ao Anim Blueprint
+
+- `AMistLandExplorerCharacter::IsCrouchingForAnimation()` consulta diretamente `ACharacter::bIsCrouched`. Este é o mesmo estado da cápsula/predição/replicação, **não uma nova propriedade**.
+- `AMistLandExplorerCharacter::GetHorizontalSpeedForAnimation()` devolve `GetVelocity().Size2D()` em cm/s para controlar a transição entre crouch idle e crouch walk.
+- Continuam valendo as teclas `Ctrl`/`C` e a movimentação agachada do C11. A IA de stealth e o slide **não** foram implementados.
+
+### Integração no editor Unreal 5.8 (passo a passo confiável)
+
+1. **Fechar o editor, fazer Pull do último C12, compilar o C++ e abrir a Unreal.**
+2. No navegador de conteúdo, conferir `Characters/Mannequins/Anims/Unarmed/ABP_Unarmed`. Ele já é usado pelo personagem C++: não altere GameMode nem troque Pawn.
+3. No Fab, adicionar o pacote gratuito à biblioteca e importar para **este** projeto. Localizar `Crouch_Idle_V2` e `CrouchWalk_F`. Verificar o Skeleton das duas sequências.
+4. **Se o Skeleton não for o Manny (`SK_Mannequin` do pack atual), primeiro executar IK Retargeting** para o esqueleto da malha `SKM_Manny_Simple` e conferir as poses prévias. Não usar sequências do skeleton errado no ABP.
+5. Com clipes compatíveis, criar um `Blend Space 1D` para o esqueleto Manny em uma pasta de animações local do MistLand, por exemplo `Content/MistLand/Animations/BS_Crouch`. Definir eixo `Speed` de `0` a `240` cm/s, idle em `0`, crouch walk em `240`. Salvar.
+6. Abrir **`ABP_Unarmed`** (ou duplicar apenas o asset de animação para futura personalização, mantendo a classe de personagem C++). No `Event Graph`, usar `Try Get Pawn Owner → Cast To MistLandExplorerCharacter` para ler `IsCrouchingForAnimation` e `GetHorizontalSpeedForAnimation` e armazenar em variáveis do AnimBP `bMistLandCrouching` e `MistLandHorizontalSpeed`. Usar `IsValid` no dono para evitar erros na prévia.
+7. No `AnimGraph`, localizar a pose final da locomoção. **Inserir um `Blend Poses by Bool` ANTES de `Output Pose`:** entrada `False` recebe a pose original do ABP; entrada `True` recebe um `Blendspace Player` do `BS_Crouch`, alimentado por `MistLandHorizontalSpeed`. `Active Value` recebe `bMistLandCrouching`. Usar transição de aproximadamente `0,18 s` inicial para evitar corte brusco. Salvar e compilar o ABP.
+8. Testar no `MistLand_World`: `C` parado → joelhos dobrados; `WASD` agachado → animação de marcha; `C` para levantar → pose normal. Testar `Shift` e `Alt` agachado. **Se o manequim ficar no ar ou atravessar chão, revisar retarget/offset da malha, não alterar fisicamente a cápsula para esconder problema visual.**
+9. Testar com 2 jogadores em PIE: estado de agachamento replicado e pose do outro jogador visível. Essa validação será necessária antes do deslize e stealth.
+
+### Cuidados com o Git/LFS
+
+- `ABP_Unarmed`, Blend Spaces e animações são `.uasset`. A cota atual de Git LFS do repo está esgotada. Preservar localmente e **não dar Push** desses binários até definir armazenamento/versionamento. Não fazer `git reset --hard` nem apagar `Content/Characters`.
+- O commit de preparação contém **apenas código e documentos**, sem importar ou alterar `.uasset` no GitHub.
+
+### Critérios de aceite para a etapa visual
+
+- O Manny altera postura de fato, **não apenas a câmera**; animações agachado parado e andando corretas, transições suaves para ficar de pé.
+- A física da cápsula, teto baixo, sprint/esquiva bloqueados e replicação continuam corretos.
+- O futuro MetaHuman reutiliza os mesmos dados de animação por retarget, sem recriação da lógica de gameplay.
+
 ## Resultado observado em 07/11/2026 — pendência visual CONFIRMADA
 
 O desenvolvedor testou `MistLand_World` na Unreal 5.8 com `SKM_Manny_Simple` e `ABP_Unarmed` carregados: ao apertar `C` ou `Ctrl`, **a câmera desce, mas o boneco permanece com postura ereta** (evidência: captura de tela do PIE enviada na conversa). A causa mais provável é que o `ABP_Unarmed` ainda não possui transição para animações agachadas. **Não afirmar que a cápsula reduziu e a velocidade mudou sem verificar no editor**; esses comportamentos estão configurados no C++ mas não foram confirmados por essa imagem.

@@ -49,6 +49,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "MistLand|Traversal")
     bool IsSprinting() const { return bIsSprinting; }
 
+    /** Read native Character crouch state in ABP_Unarmed (no duplicate state). */
+    UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
+    bool IsCrouchingForAnimation() const { return bIsCrouched; }
+
+    /** Horizontal movement speed in cm/s for crouch idle/walk blending. */
+    UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
+    float GetHorizontalSpeedForAnimation() const;
+
 protected:
     /** Temporary visual defaults from the Unreal Third Person content pack.
      * If a subclass already assigns a mesh, we never replace it.

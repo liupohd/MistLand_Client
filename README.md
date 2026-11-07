@@ -20,6 +20,9 @@ O InstanceManager do backend usa MISTLAND_UNREAL_SERVER_EXE para localizar o exe
 ## Visao e diretrizes de design
 A referencia para os proximos checkpoints esta em [docs/MISTLAND_VISAO_E_DIRETRIZES.md](docs/MISTLAND_VISAO_E_DIRETRIZES.md): varios mundos culturais enormes, exploracao fisica sem teleportes de menu para chefes, gameplay de aventura, eventos condicionais e persistentes, reciclagem dos sistemas originais, anti-P2W e controle da inflacao de poder. Este texto e planejamento, nao uma lista de funcionalidades ja entregues.
 
+## C12 — Preparação de animação de agachamento
+[C12 — Guia de animação real](docs/MISTLAND_C11_AGACHAMENTO.md): estado nativo de agachamento e velocidade horizontal expostos ao Animation Blueprint; roteiro para adicionar clips gratuitos de crouch idle/walk via retarget e blend sem criar outra classe jogável. **A integração visual com .uasset ainda precisa ser feita localmente no Editor.**
+
 ## C11 — Agachamento
 [C11 — Agachar agora, deslizar depois](docs/MISTLAND_C11_AGACHAMENTO.md): crouch nativo de Unreal com redução de cápsula, velocidade de agachamento, câmera suavizada e atalhos Ctrl/C/analógico. **Teste no editor confirmou que o Manny continua em pé (apenas a câmera abaixa)**. Integração no `ABP_Unarmed` com animações de agachar está pendente; slide e stealth também.
 

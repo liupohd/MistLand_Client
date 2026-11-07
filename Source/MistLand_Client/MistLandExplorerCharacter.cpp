@@ -310,6 +310,11 @@ void AMistLandExplorerCharacter::OnRep_Sprinting()
     ApplyMovementSpeed();
 }
 
+float AMistLandExplorerCharacter::GetHorizontalSpeedForAnimation() const
+{
+    return GetVelocity().Size2D();
+}
+
 float AMistLandExplorerCharacter::GetStaminaFraction() const
 {
     return MaxStamina > 0.0f
