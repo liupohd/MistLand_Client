@@ -134,7 +134,9 @@ protected:
     float DodgeCooldown = 0.85f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "0"))
-    float DodgeImpulse = 900.0f;
+    // C16: longer ground dodge; tune from PIE feedback without changing
+    // sprint, braking, cooldown or stamina cost. Server applies the impulse.
+    float DodgeImpulse = 1600.0f;
 
     /** Native crouch tuning. Animation must come from the avatar's Anim Blueprint. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "60"))
