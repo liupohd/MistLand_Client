@@ -1,10 +1,18 @@
 #include "MistLandWorldGameMode.h"
+#include "MistLandExplorerCharacter.h"
+#include "MistLandPlayerController.h"
 
 #include "IPAddress.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "SocketSubsystem.h"
 #include "Sockets.h"
+
+AMistLandWorldGameMode::AMistLandWorldGameMode()
+{
+    DefaultPawnClass = AMistLandExplorerCharacter::StaticClass();
+    PlayerControllerClass = AMistLandPlayerController::StaticClass();
+}
 
 void AMistLandWorldGameMode::StartPlay()
 {

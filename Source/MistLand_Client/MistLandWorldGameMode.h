@@ -14,6 +14,7 @@ class MISTLAND_CLIENT_API AMistLandWorldGameMode : public AGameModeBase
     GENERATED_BODY()
 
 public:
+    AMistLandWorldGameMode();
     virtual void StartPlay() override;
 
 private:
