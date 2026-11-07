@@ -9,6 +9,7 @@ class UCameraComponent;
 class USpringArmComponent;
 class USkeletalMesh;
 class UAnimInstance;
+class AActor;
 
 /**
  * Native exploration character used by the real MistLand world.
@@ -39,6 +40,28 @@ public:
 
     /** Local-only camera zoom; does not affect gameplay or server authority. */
     void AdjustCameraZoom(float AxisValue);
+
+    /** Optional camera lock on an explicitly targetable world actor.
+     * Cosmetic/client-only: NOT proof of hostility or combat eligibility.
+     */
+    UFUNCTION(BlueprintCallable, Category = "MistLand|Combat")
+    void ToggleCombatTargetLock();
+
+    UFUNCTION(BlueprintPure, Category = "MistLand|Combat")
+    AActor* GetLockedCombatTarget() const;
+
+    /** 0=basic attack, 1..4=class skills, 5=ultimate.
+     * This is presentation input only. NO damage/effects/RPC until the
+     * authenticated character and original SkillBase rules are ported.
+     */
+    UFUNCTION(BlueprintCallable, Category = "MistLand|Combat")
+    void PreviewCombatSlotInput(int32 SlotIndex);
+
+    /** HUD/animation preview ONLY. Must never change HP, MP, cooldown or
+     * spawn attack effects that claim to be authoritative.
+     */
+    UFUNCTION(BlueprintImplementableEvent, Category = "MistLand|Combat")
+    void OnLocalCombatSlotPreview(int32 SlotIndex, AActor* Target);
 
     UFUNCTION(BlueprintPure, Category = "MistLand|Traversal")
     float GetStaminaFraction() const;
@@ -128,7 +151,30 @@ protected:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Camera", meta=(ClampMin="1"))
     float CrouchCameraBlendSpeed = 10.0f;
 
+protected:
+    /** Client-side camera/selection tuning; never use these as hit validation. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat", meta = (ClampMin = "100"))
+    float TargetLockMaxDistance = 1800.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat", meta = (ClampMin = "5", ClampMax = "90"))
+    float TargetLockMaxAngleDegrees = 55.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat", meta = (ClampMin = "1"))
+    float TargetLockCameraBlendSpeed = 7.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat")
+    float TargetLockAimHeight = 70.0f;
+
+    /** Only tagged, line-of-sight actors are eligible for local camera lock.
+     * Gameplay authority must still resolve team, identity and permissions.
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat")
+    FName CombatTargetTag = FName(TEXT("MistLandCombatTarget"));
+
 private:
+    /** Presentation-only target: never replicated or used for damage. */
+    TWeakObjectPtr<AActor> LockedCombatTarget;
+
     /** Cosmetic anticipation only. Real sprint velocity stays server-controlled. */
     bool bLocalSprintHeld = false;
 

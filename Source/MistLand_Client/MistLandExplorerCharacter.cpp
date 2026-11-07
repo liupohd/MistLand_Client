@@ -9,6 +9,9 @@
 #include "Engine/SkeletalMesh.h"
 #include "UObject/SoftObjectPath.h"
 #include "Net/UnrealNetwork.h"
+#include "Engine/World.h"
+#include "GameFramework/Controller.h"
+#include "Kismet/GameplayStatics.h"
 
 AMistLandExplorerCharacter::AMistLandExplorerCharacter()
 {
@@ -158,6 +161,34 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
         CameraBoom->SocketOffset.Z = FMath::FInterpTo(
             CameraBoom->SocketOffset.Z, TargetSocketHeight,
             DeltaSeconds, CrouchCameraBlendSpeed);
+
+        // Camera lock is strictly presentation: no client target claim may
+        // be used as an authorization to deal damage or apply status effects.
+        if (AActor* Target = GetLockedCombatTarget())
+        {
+            const float DropDistance = TargetLockMaxDistance * 1.15f;
+            if (FVector::DistSquared(GetActorLocation(), Target->GetActorLocation()) >
+                FMath::Square(DropDistance))
+            {
+                LockedCombatTarget.Reset();
+            }
+            else if (AController* OwningController = GetController())
+            {
+                const FVector AimPoint = Target->GetActorLocation() +
+                    FVector(0.0f, 0.0f, TargetLockAimHeight);
+                const FVector ToTarget = AimPoint - FollowCamera->GetComponentLocation();
+                if (!ToTarget.IsNearlyZero())
+                {
+                    FRotator AimRotation = FMath::RInterpTo(
+                        GetControlRotation(), ToTarget.Rotation(),
+                        DeltaSeconds, TargetLockCameraBlendSpeed);
+                    AimRotation.Pitch = FMath::Clamp(
+                        FRotator::NormalizeAxis(AimRotation.Pitch), -68.0f, 52.0f);
+                    AimRotation.Roll = 0.0f;
+                    OwningController->SetControlRotation(AimRotation);
+                }
+            }
+        }
     }
 
     if (!HasAuthority())
@@ -337,6 +368,91 @@ void AMistLandExplorerCharacter::GetLifetimeReplicatedProps(
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME_CONDITION(AMistLandExplorerCharacter, CurrentStamina, COND_OwnerOnly);
     DOREPLIFETIME(AMistLandExplorerCharacter, bIsSprinting);
+}
+
+AActor* AMistLandExplorerCharacter::GetLockedCombatTarget() const
+{
+    AActor* Target = LockedCombatTarget.Get();
+    return IsValid(Target) ? Target : nullptr;
+}
+
+void AMistLandExplorerCharacter::ToggleCombatTargetLock()
+{
+    if (!IsLocallyControlled() || !FollowCamera || !GetWorld())
+    {
+        return;
+    }
+    if (GetLockedCombatTarget())
+    {
+        LockedCombatTarget.Reset();
+        return;
+    }
+
+    // This is an explicit, cheap on-demand search (not a per-frame scan).
+    // No NPC or monster class is invented; future actors may opt in by tag.
+    TArray<AActor*> Candidates;
+    UGameplayStatics::GetAllActorsWithTag(this, CombatTargetTag, Candidates);
+    const FVector CameraLocation = FollowCamera->GetComponentLocation();
+    const FVector CameraForward = FollowCamera->GetForwardVector();
+    const float MaxDistanceSquared = FMath::Square(TargetLockMaxDistance);
+    const float MinAimDot = FMath::Cos(
+        FMath::DegreesToRadians(TargetLockMaxAngleDegrees));
+
+    AActor* BestCandidate = nullptr;
+    float BestScore = -BIG_NUMBER;
+    for (AActor* Candidate : Candidates)
+    {
+        if (!IsValid(Candidate) || Candidate == this ||
+            FVector::DistSquared(GetActorLocation(), Candidate->GetActorLocation()) >
+                MaxDistanceSquared)
+        {
+            continue;
+        }
+
+        const FVector AimPoint = Candidate->GetActorLocation() +
+            FVector(0.0f, 0.0f, TargetLockAimHeight);
+        const FVector ToTarget = (AimPoint - CameraLocation).GetSafeNormal();
+        const float AimDot = FVector::DotProduct(CameraForward, ToTarget);
+        if (ToTarget.IsNearlyZero() || AimDot < MinAimDot)
+        {
+            continue;
+        }
+
+        // Ignore our own capsule and mesh. A wall between the camera and
+        // a candidate blocks acquisition, even when the actor is tagged.
+        FCollisionQueryParams QueryParams(
+            SCENE_QUERY_STAT(MistLandCombatTargetLock), false, this);
+        FHitResult Hit;
+        if (GetWorld()->LineTraceSingleByChannel(
+                Hit, CameraLocation, AimPoint, ECC_Visibility, QueryParams) &&
+            Hit.GetActor() != Candidate)
+        {
+            continue;
+        }
+
+        const float DistanceFraction = FMath::Sqrt(
+            FVector::DistSquared(GetActorLocation(), Candidate->GetActorLocation())) /
+            FMath::Max(TargetLockMaxDistance, 1.0f);
+        const float Score = AimDot * 2.0f - DistanceFraction * 0.3f;
+        if (Score > BestScore)
+        {
+            BestScore = Score;
+            BestCandidate = Candidate;
+        }
+    }
+    LockedCombatTarget = BestCandidate;
+}
+
+void AMistLandExplorerCharacter::PreviewCombatSlotInput(int32 SlotIndex)
+{
+    // Presentational input bridge only. Do NOT introduce a client attack
+    // authority while login/character selection and legacy skill execution
+    // are still pending. Only an authenticated dedicated server may execute.
+    if (!IsLocallyControlled() || SlotIndex < 0 || SlotIndex > 5)
+    {
+        return;
+    }
+    OnLocalCombatSlotPreview(SlotIndex, GetLockedCombatTarget());
 }
 
 void AMistLandExplorerCharacter::AdjustCameraZoom(float AxisValue)

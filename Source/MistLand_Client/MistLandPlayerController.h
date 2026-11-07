@@ -71,6 +71,13 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UInputAction> CrouchAction;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> CombatTargetAction;
+
+    /** 0=basic attack, 1..4=skills, 5=ultimate; UI-only until L03. */
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UInputAction>> CombatSlotActions;
+
     void BindExplorationInput();
     void HandleForward(const FInputActionValue& Value);
     void HandleRight(const FInputActionValue& Value);
@@ -86,4 +93,12 @@ private:
     void HandleSprintStop();
     void HandleDodge();
     void HandleCrouch();
+    void HandleCombatTarget();
+    void HandleBasicAttack();
+    void HandleCombatSkill1();
+    void HandleCombatSkill2();
+    void HandleCombatSkill3();
+    void HandleCombatSkill4();
+    void HandleCombatUltimate();
+    void ForwardCombatSlot(int32 SlotIndex);
 };

@@ -66,6 +66,13 @@ void AMistLandPlayerController::BindExplorationInput()
     SprintAction = MakeAction(TEXT("MistLandSprint"), EInputActionValueType::Boolean);
     DodgeAction = MakeAction(TEXT("MistLandDodge"), EInputActionValueType::Boolean);
     CrouchAction = MakeAction(TEXT("MistLandCrouch"), EInputActionValueType::Boolean);
+    CombatTargetAction = MakeAction(TEXT("MistLandCombatTarget"), EInputActionValueType::Boolean);
+    CombatSlotActions.Reset();
+    for (int32 SlotIndex = 0; SlotIndex < 6; ++SlotIndex)
+    {
+        const FString Name = FString::Printf(TEXT("MistLandCombatSlot%d"), SlotIndex);
+        CombatSlotActions.Add(MakeAction(*Name, EInputActionValueType::Boolean));
+    }
 
     const auto MapPositive = [this](UInputAction* Action, const FKey& Key)
     {
@@ -111,6 +118,19 @@ void AMistLandPlayerController::BindExplorationInput()
     MapPositive(CrouchAction, EKeys::C);
     MapPositive(CrouchAction, EKeys::Gamepad_RightThumbstick);
 
+    // Combat camera + input only. A source-verified SkillBase executor is
+    // required before these presses can deal damage or spend resources.
+    MapPositive(CombatTargetAction, EKeys::Tab);
+    MapPositive(CombatTargetAction, EKeys::Gamepad_LeftShoulder);
+    MapPositive(CombatSlotActions[0], EKeys::LeftMouseButton);
+    MapPositive(CombatSlotActions[0], EKeys::Gamepad_RightShoulder);
+    MapPositive(CombatSlotActions[1], EKeys::One);
+    MapPositive(CombatSlotActions[2], EKeys::Two);
+    MapPositive(CombatSlotActions[3], EKeys::Three);
+    MapPositive(CombatSlotActions[4], EKeys::Four);
+    MapPositive(CombatSlotActions[5], EKeys::R);
+    MapPositive(CombatSlotActions[5], EKeys::Gamepad_FaceButton_Top);
+
     Enhanced->BindAction(ForwardAction, ETriggerEvent::Triggered, this,
         &AMistLandPlayerController::HandleForward);
     Enhanced->BindAction(RightAction, ETriggerEvent::Triggered, this,
@@ -141,6 +161,20 @@ void AMistLandPlayerController::BindExplorationInput()
         &AMistLandPlayerController::HandleDodge);
     Enhanced->BindAction(CrouchAction, ETriggerEvent::Started, this,
         &AMistLandPlayerController::HandleCrouch);
+    Enhanced->BindAction(CombatTargetAction, ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleCombatTarget);
+    Enhanced->BindAction(CombatSlotActions[0], ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleBasicAttack);
+    Enhanced->BindAction(CombatSlotActions[1], ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleCombatSkill1);
+    Enhanced->BindAction(CombatSlotActions[2], ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleCombatSkill2);
+    Enhanced->BindAction(CombatSlotActions[3], ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleCombatSkill3);
+    Enhanced->BindAction(CombatSlotActions[4], ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleCombatSkill4);
+    Enhanced->BindAction(CombatSlotActions[5], ETriggerEvent::Started, this,
+        &AMistLandPlayerController::HandleCombatUltimate);
 
     if (UEnhancedInputLocalPlayerSubsystem* Subsystem =
             LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
@@ -296,3 +330,28 @@ void AMistLandPlayerController::HandleCrouch()
         ControlledCharacter->ToggleCrouch();
     }
 }
+
+void AMistLandPlayerController::HandleCombatTarget()
+{
+    if (AMistLandExplorerCharacter* Character =
+            Cast<AMistLandExplorerCharacter>(GetCharacter()))
+    {
+        Character->ToggleCombatTargetLock();
+    }
+}
+
+void AMistLandPlayerController::ForwardCombatSlot(int32 SlotIndex)
+{
+    if (AMistLandExplorerCharacter* Character =
+            Cast<AMistLandExplorerCharacter>(GetCharacter()))
+    {
+        Character->PreviewCombatSlotInput(SlotIndex);
+    }
+}
+
+void AMistLandPlayerController::HandleBasicAttack() { ForwardCombatSlot(0); }
+void AMistLandPlayerController::HandleCombatSkill1() { ForwardCombatSlot(1); }
+void AMistLandPlayerController::HandleCombatSkill2() { ForwardCombatSlot(2); }
+void AMistLandPlayerController::HandleCombatSkill3() { ForwardCombatSlot(3); }
+void AMistLandPlayerController::HandleCombatSkill4() { ForwardCombatSlot(4); }
+void AMistLandPlayerController::HandleCombatUltimate() { ForwardCombatSlot(5); }

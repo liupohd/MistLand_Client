@@ -40,3 +40,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## Checkpoint de desenvolvimento
 [C08 — Base de exploracao](docs/MISTLAND_C08_EXPLORACAO.md): CharacterMovement nativo, camera, Enhanced Input, salto, sprint, esquiva e stamina autoritativa. **Compilacao C08 ainda nao confirmada localmente**, requer sincronizar e abrir na Unreal. Ainda sem mesh/animacao, HUD de toque, integracao de login ou dedicado empacotado. Sem projetos, branches ou sistemas de teste paralelos.
+
+## C14 — Primeira camada da gameplay de combate
+[Trava de câmera e entradas de habilidades](docs/MISTLAND_C14_COMBAT_CAMERA_INPUT.md): Tab/gamepad seleciona um ator marcado como `MistLandCombatTarget` com visão livre; a câmera acompanha suavemente. Mouse esquerdo, 1–4 e R encaminham somente entradas de apresentação (básico + 4 skills + ultimate); sem dano, custo ou RPC até obter habilidade e personagem autenticado no Dedicated Server. Sem assets extras ou alterações nos servidores.
