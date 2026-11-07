@@ -102,7 +102,7 @@ void AMistLandExplorerCharacter::BeginPlay()
             // instead of "Anims". Accept both without changing gameplay code.
             UClass* LegacyAnimClass = TSoftClassPtr<UAnimInstance>(
                 FSoftObjectPath(TEXT(
-                    "/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C")))
+                    "/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C"))
                 ).LoadSynchronous();
             if (LegacyAnimClass)
             {
