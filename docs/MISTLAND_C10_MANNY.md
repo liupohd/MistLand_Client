@@ -18,7 +18,7 @@
 3. Na aba **Blueprint**, escolher o pacote **Third Person / Terceira Pessoa** padrão e clicar **Adicionar ao projeto**. **Não criar outro projeto.** Esse pacote inclui os recursos do mannequin.
 4. Na Gaveta de Conteúdo (Ctrl+Espaço), procurar:
    - `Content/Characters/Mannequins/Meshes/SKM_Manny`
-   - `Content/Characters/Mannequins/Animations/ABP_Manny`
+   - `Content/Characters/Mannequins/Anims/ABP_Manny` (ou `Animations` em pacotes antigos)
 5. **Não usar `BP_ThirdPersonCharacter` ou `BP_ThirdPersonGameMode` como classe de jogo.** Nosso `MistLandWorldGameMode` continua selecionado como GameMode padrão, e `MistLandExplorerCharacter` continua sendo o Pawn padrão.
 6. Abrir `MistLand_World`, verificar `PlayerStart`, salvar e apertar Play. O personagem deve aparecer e usar animações básicas de idle/deslocamento/salto existentes no pacote. Sprint usa a animação de locomoção normal em velocidade maior; **ainda não existe animação dedicada de esquiva**.
 

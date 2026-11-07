@@ -17,7 +17,7 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
     PreviewCharacterMesh = TSoftObjectPtr<USkeletalMesh>(
         FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny.SKM_Manny")));
     PreviewCharacterAnimClass = TSoftClassPtr<UAnimInstance>(
-        FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C")));
+        FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/ABP_Manny.ABP_Manny_C")));
 
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
@@ -98,8 +98,21 @@ void AMistLandExplorerCharacter::BeginPlay()
         }
         else
         {
-            UE_LOG(LogTemp, Warning,
-                TEXT("MistLand: ABP_Manny nao encontrado; corpo carregado sem animacoes."));
+            // Older Third Person packs place the animation BP in "Animations"
+            // instead of "Anims". Accept both without changing gameplay code.
+            UClass* LegacyAnimClass = TSoftClassPtr<UAnimInstance>(
+                FSoftObjectPath(TEXT(
+                    "/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C")))
+                ).LoadSynchronous();
+            if (LegacyAnimClass)
+            {
+                CharacterMeshComponent->SetAnimInstanceClass(LegacyAnimClass);
+            }
+            else
+            {
+                UE_LOG(LogTemp, Warning,
+                    TEXT("MistLand: ABP_Manny nao encontrado em Anims ou Animations."));
+            }
         }
     }
 }
