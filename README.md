@@ -21,7 +21,7 @@ O InstanceManager do backend usa MISTLAND_UNREAL_SERVER_EXE para localizar o exe
 A referencia para os proximos checkpoints esta em [docs/MISTLAND_VISAO_E_DIRETRIZES.md](docs/MISTLAND_VISAO_E_DIRETRIZES.md): varios mundos culturais enormes, exploracao fisica sem teleportes de menu para chefes, gameplay de aventura, eventos condicionais e persistentes, reciclagem dos sistemas originais, anti-P2W e controle da inflacao de poder. Este texto e planejamento, nao uma lista de funcionalidades ja entregues.
 
 ## C11 — Agachamento
-[C11 — Agachar agora, deslizar depois](docs/MISTLAND_C11_AGACHAMENTO.md): crouch nativo de Unreal com redução de cápsula, velocidade de agachamento, câmera suavizada e atalhos Ctrl/C/analógico. Slide e animações dedicadas ainda não estão implementados.
+[C11 — Agachar agora, deslizar depois](docs/MISTLAND_C11_AGACHAMENTO.md): crouch nativo de Unreal com redução de cápsula, velocidade de agachamento, câmera suavizada e atalhos Ctrl/C/analógico. **Teste no editor confirmou que o Manny continua em pé (apenas a câmera abaixa)**. Integração no `ABP_Unarmed` com animações de agachar está pendente; slide e stealth também.
 
 ## C10 — Visual temporário Manny
 [C10 — Manny até a fase MetaHuman](docs/MISTLAND_C10_MANNY.md): o personagem C++ pode carregar SKM_Manny_Simple e ABP_Unarmed (UE 5.8), com fallback para o pacote antigo. É necessário adicionar os assets no Editor; os arquivos binários não foram publicados por causa da cota LFS. A substituição pelo avatar definitivo preservará nossa base de gameplay.
