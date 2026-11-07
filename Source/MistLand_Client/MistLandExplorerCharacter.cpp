@@ -15,9 +15,9 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
     // Purely temporary preview resources from Epic's Third Person content pack.
     // Soft references keep the class compilable even before those assets are added.
     PreviewCharacterMesh = TSoftObjectPtr<USkeletalMesh>(
-        FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny.SKM_Manny")));
+        FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple")));
     PreviewCharacterAnimClass = TSoftClassPtr<UAnimInstance>(
-        FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/ABP_Manny.ABP_Manny_C")));
+        FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C")));
 
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
@@ -81,8 +81,16 @@ void AMistLandExplorerCharacter::BeginPlay()
     USkeletalMesh* TemporaryMesh = PreviewCharacterMesh.LoadSynchronous();
     if (!TemporaryMesh)
     {
-        UE_LOG(LogTemp, Display,
-            TEXT("MistLand: Manny indisponivel. Adicione o pack Third Person ao projeto."));
+        // Legacy Third Person pack: use the former SKM_Manny asset path.
+        TemporaryMesh = TSoftObjectPtr<USkeletalMesh>(
+            FSoftObjectPath(TEXT(
+                "/Game/Characters/Mannequins/Meshes/SKM_Manny.SKM_Manny")))
+            .LoadSynchronous();
+    }
+    if (!TemporaryMesh)
+    {
+        UE_LOG(LogTemp, Warning,
+            TEXT("MistLand: SKM_Manny_Simple ausente. Verifique Characters/Mannequins/Meshes."));
         return;
     }
 
@@ -98,8 +106,8 @@ void AMistLandExplorerCharacter::BeginPlay()
         }
         else
         {
-            // Older Third Person packs place the animation BP in "Animations"
-            // instead of "Anims". Accept both without changing gameplay code.
+            // Older Third Person packs use ABP_Manny under Animations.
+            // Keep a fallback for legacy installations.
             UClass* LegacyAnimClass = TSoftClassPtr<UAnimInstance>(
                 FSoftObjectPath(TEXT(
                     "/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C"))
@@ -111,7 +119,7 @@ void AMistLandExplorerCharacter::BeginPlay()
             else
             {
                 UE_LOG(LogTemp, Warning,
-                    TEXT("MistLand: ABP_Manny nao encontrado em Anims ou Animations."));
+                    TEXT("MistLand: ABP_Unarmed/ABP_Manny nao encontrado. Verifique Anims/Unarmed."));
             }
         }
     }

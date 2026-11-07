@@ -21,7 +21,7 @@ O InstanceManager do backend usa MISTLAND_UNREAL_SERVER_EXE para localizar o exe
 A referencia para os proximos checkpoints esta em [docs/MISTLAND_VISAO_E_DIRETRIZES.md](docs/MISTLAND_VISAO_E_DIRETRIZES.md): varios mundos culturais enormes, exploracao fisica sem teleportes de menu para chefes, gameplay de aventura, eventos condicionais e persistentes, reciclagem dos sistemas originais, anti-P2W e controle da inflacao de poder. Este texto e planejamento, nao uma lista de funcionalidades ja entregues.
 
 ## C10 — Visual temporário Manny
-[C10 — Manny até a fase MetaHuman](docs/MISTLAND_C10_MANNY.md): o personagem C++ pode carregar o SKM_Manny e ABP_Manny do pacote Third Person. É necessário adicionar os assets no Editor; os arquivos binários não foram publicados por causa da cota LFS. A substituição pelo avatar definitivo preservará nossa base de gameplay.
+[C10 — Manny até a fase MetaHuman](docs/MISTLAND_C10_MANNY.md): o personagem C++ pode carregar SKM_Manny_Simple e ABP_Unarmed (UE 5.8), com fallback para o pacote antigo. É necessário adicionar os assets no Editor; os arquivos binários não foram publicados por causa da cota LFS. A substituição pelo avatar definitivo preservará nossa base de gameplay.
 
 ## C09 — Ajuste do controle e da câmera
 [C09 — Polimento de movimento](docs/MISTLAND_C09_MOVIMENTO.md): perfil de aceleração/frenagem, controle direcional, zoom, câmera responsiva, sensibilidade independente de frame rate para mouse e controle e esquiva direcionável com validação do servidor. **Sem compilação C09 local confirmada; sem modelo/animacao 3D.**
