@@ -148,20 +148,20 @@ void AMistLandPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason
 
 void AMistLandPlayerController::HandleForward(const FInputActionValue& Value)
 {
-    if (APawn* Pawn = GetPawn())
+    if (APawn* ControlledPawn = GetPawn())
     {
         const FRotator YawOnly(0.0f, GetControlRotation().Yaw, 0.0f);
-        Pawn->AddMovementInput(
+        ControlledPawn->AddMovementInput(
             FRotationMatrix(YawOnly).GetUnitAxis(EAxis::X), Value.Get<float>());
     }
 }
 
 void AMistLandPlayerController::HandleRight(const FInputActionValue& Value)
 {
-    if (APawn* Pawn = GetPawn())
+    if (APawn* ControlledPawn = GetPawn())
     {
         const FRotator YawOnly(0.0f, GetControlRotation().Yaw, 0.0f);
-        Pawn->AddMovementInput(
+        ControlledPawn->AddMovementInput(
             FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y), Value.Get<float>());
     }
 }
@@ -178,43 +178,43 @@ void AMistLandPlayerController::HandleLookUp(const FInputActionValue& Value)
 
 void AMistLandPlayerController::HandleJumpStart()
 {
-    if (ACharacter* Character = GetCharacter())
+    if (ACharacter* ControlledCharacter = GetCharacter())
     {
-        Character->Jump();
+        ControlledCharacter->Jump();
     }
 }
 
 void AMistLandPlayerController::HandleJumpStop()
 {
-    if (ACharacter* Character = GetCharacter())
+    if (ACharacter* ControlledCharacter = GetCharacter())
     {
-        Character->StopJumping();
+        ControlledCharacter->StopJumping();
     }
 }
 
 void AMistLandPlayerController::HandleSprintStart()
 {
-    if (AMistLandExplorerCharacter* Character =
+    if (AMistLandExplorerCharacter* ControlledCharacter =
             Cast<AMistLandExplorerCharacter>(GetCharacter()))
     {
-        Character->SetSprintRequested(true);
+        ControlledCharacter->SetSprintRequested(true);
     }
 }
 
 void AMistLandPlayerController::HandleSprintStop()
 {
-    if (AMistLandExplorerCharacter* Character =
+    if (AMistLandExplorerCharacter* ControlledCharacter =
             Cast<AMistLandExplorerCharacter>(GetCharacter()))
     {
-        Character->SetSprintRequested(false);
+        ControlledCharacter->SetSprintRequested(false);
     }
 }
 
 void AMistLandPlayerController::HandleDodge()
 {
-    if (AMistLandExplorerCharacter* Character =
+    if (AMistLandExplorerCharacter* ControlledCharacter =
             Cast<AMistLandExplorerCharacter>(GetCharacter()))
     {
-        Character->RequestDodge();
+        ControlledCharacter->RequestDodge();
     }
 }

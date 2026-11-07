@@ -11,7 +11,7 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
     SetReplicateMovement(true);
-    NetUpdateFrequency = 30.0f;
+    SetNetUpdateFrequency(30.0f);
 
     GetCapsuleComponent()->InitCapsuleSize(42.0f, 90.0f);
 
