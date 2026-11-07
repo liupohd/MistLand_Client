@@ -21,6 +21,27 @@ O pacote padrão de Third Person na UE5.8 fornece `ABP_Unarmed` para idle/caminh
 
 Não iniciar compra, download ou importação de assets na conta do desenvolvedor sem ele realizar os passos no Fab/Unreal.
 
+### Pacote instalado e nomes confirmados em capturas da Unreal (07/11/2026)
+
+O desenvolvedor conseguiu adicionar o conteúdo **`MCO_Mocap_Basics`** diretamente no projeto. A pasta **`Content/MCO_Mocap_Basics/Animation/Mobility_Pro/In_Place`** contém as sequências de animação abaixo, vistas nos prints:
+
+- **`MOB1_Crouch_Idle_V2_IPC`** — agachado parado.
+- **`MOB1_CrouchWalk_F_IPC`** — caminhada para frente agachado.
+
+A pasta irmã **`Root_Motion`** possui versões `MOB1_Crouch_Idle_V2` e `MOB1_CrouchWalk_F`. **Preferir as versões In_Place para nosso CharacterMovement**, pois a velocidade/deslocamento já são controlados por C++ e pelo servidor. Outras animações observadas: `MOB1_Jog_F_IPC`, `MOB1_Run_F_IPC`, `MOB1_Walk_F_IPC` e sequências `Stand_Relaxed`, além de pastas `Scared`, `Walks` e `Conversations`. Elas não são integradas ao gameplay neste checkpoint.
+
+**Ponto de compatibilidade ainda não confirmado na Unreal local:** as capturas não mostram qual Skeleton está associado às sequências. O fornecedor documenta o Mobility pack original com esqueleto do mannequin UE4; o alvo é `SKM_Manny_Simple` do UE5. **Não plugar diretamente no `ABP_Unarmed` sem conferir compatibilidade.**
+
+#### Retarget na Unreal Engine 5.8 (fluxo Auto Retarget, sem criar outro personagem)
+
+1. Selecione **ambas** `MOB1_Crouch_Idle_V2_IPC` e `MOB1_CrouchWalk_F_IPC` na pasta `Mobility_Pro/In_Place` (`Ctrl` + clique).
+2. Botão direito → **Retarget Animation Assets / Redirecionar ativos de animação**. Na janela, confira **Source Preview Mesh** com o mesh/skeleton do MoCap; em **Target Preview Mesh**, escolha **`SKM_Manny_Simple`**.
+3. Com **Auto Generate Retargeter** ligado, pré-visualize idle/caminhada. O alvo deve realmente dobrar os joelhos, mantendo pés e quadril em altura consistente. Se a pose estiver incorreta, corrigir no IK Retargeter em vez de exportar às cegas.
+4. **Export Animations** → destino local sugerido `/Game/MistLand/Animations/Crouch`. Salvar as duas novas sequências com nomes distintos `A_MistLand_CrouchIdle`, `A_MistLand_CrouchWalk` (renomeie pelo Content Browser se o diálogo não oferecer essa forma exata).
+5. Só depois criar o `Blend Space 1D` no skeleton do Manny e conectar as transições ao `ABP_Unarmed` conforme roteiro abaixo.
+
+Documentação oficial: https://dev.epicgames.com/documentation/unreal-engine/auto-retargeting-in-unreal-engine. Não adicionar assets `.uasset` ao Git enquanto a cota Git LFS estiver esgotada.
+
 ### Exposição nativa ao Anim Blueprint
 
 - `AMistLandExplorerCharacter::IsCrouchingForAnimation()` consulta diretamente `ACharacter::bIsCrouched`. Este é o mesmo estado da cápsula/predição/replicação, **não uma nova propriedade**.
