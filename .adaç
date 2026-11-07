@@ -1,0 +1,41 @@
+[1mdiff --git a/Config/DefaultInput.ini b/Config/DefaultInput.ini[m
+[1mindex a919105..2a6af59 100644[m
+[1m--- a/Config/DefaultInput.ini[m
+[1m+++ b/Config/DefaultInput.ini[m
+[36m@@ -58,6 +58,9 @@[m
+ +AxisConfig=(AxisKeyName="ValveIndex_Right_Trackpad_X",AxisProperties=(DeadZone=0.000000,Sensitivity=1.000000,Exponent=1.000000,bInvert=False))[m
+ +AxisConfig=(AxisKeyName="ValveIndex_Right_Trackpad_Y",AxisProperties=(DeadZone=0.000000,Sensitivity=1.000000,Exponent=1.000000,bInvert=False))[m
+ +AxisConfig=(AxisKeyName="ValveIndex_Right_Trackpad_Force",AxisProperties=(DeadZone=0.000000,Sensitivity=1.000000,Exponent=1.000000,bInvert=False))[m
+[32m+[m[32m+AxisConfig=(AxisKeyName="Gesture_Pinch",AxisProperties=(DeadZone=0.000000,Sensitivity=1.000000,Exponent=1.000000,bInvert=False))[m
+[32m+[m[32m+AxisConfig=(AxisKeyName="Gesture_Flick",AxisProperties=(DeadZone=0.000000,Sensitivity=1.000000,Exponent=1.000000,bInvert=False))[m
+[32m+[m[32m+AxisConfig=(AxisKeyName="Gesture_Rotate",AxisProperties=(DeadZone=0.000000,Sensitivity=1.000000,Exponent=1.000000,bInvert=False))[m
+ bAltEnterTogglesFullscreen=True[m
+ bF11TogglesFullscreen=True[m
+ bUseMouseForTouch=False[m
+[36m@@ -72,10 +75,26 @@[m [mbAlwaysShowTouchInterface=False[m
+ bShowConsoleOnFourFingerTap=True[m
+ bEnableGestureRecognizer=False[m
+ bUseAutocorrect=False[m
+[32m+[m[32mbEnabledLegacyMappingDeprecationWarnings=True[m
+[32m+[m[32mbEnablePreferredInputAPIPreferences=False[m
+[32m+[m[32mDefaultPreferredInputAPIList=[m
+ DefaultViewportMouseCaptureMode=CapturePermanently_IncludingInitialMouseDown[m
+ DefaultViewportMouseLockMode=LockOnCapture[m
+ FOVScale=0.011110[m
+ DoubleClickTime=0.200000[m
+[32m+[m[32m+ActionMappings=(ActionName="Jump",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=Gamepad_FaceButton_Bottom)[m
+[32m+[m[32m+ActionMappings=(ActionName="Jump",bShift=False,bCtrl=False,bAlt=False,bCmd=False,Key=SpaceBar)[m
+[32m+[m[32m+AxisMappings=(AxisName="Look Up / Down Gamepad",Scale=1.000000,Key=Gamepad_RightY)[m
+[32m+[m[32m+AxisMappings=(AxisName="Look Up / Down Mouse",Scale=-1.000000,Key=MouseY)[m
+[32m+[m[32m+AxisMappings=(AxisName="Move Forward / Backward",Scale=1.000000,Key=Gamepad_LeftY)[m
+[32m+[m[32m+AxisMappings=(AxisName="Move Forward / Backward",Scale=-1.000000,Key=S)[m
+[32m+[m[32m+AxisMappings=(AxisName="Move Forward / Backward",Scale=1.000000,Key=W)[m
+[32m+[m[32m+AxisMappings=(AxisName="Move Right / Left",Scale=-1.000000,Key=A)[m
+[32m+[m[32m+AxisMappings=(AxisName="Move Right / Left",Scale=1.000000,Key=D)[m
+[32m+[m[32m+AxisMappings=(AxisName="Move Right / Left",Scale=1.000000,Key=Gamepad_LeftX)[m
+[32m+[m[32m+AxisMappings=(AxisName="Turn Right / Left Gamepad",Scale=1.000000,Key=Gamepad_RightX)[m
+[32m+[m[32m+AxisMappings=(AxisName="Turn Right / Left Mouse",Scale=1.000000,Key=MouseX)[m
+[32m+[m[32mDeprecatedActionAndAxisNames=()[m
+ DefaultPlayerInputClass=/Script/EnhancedInput.EnhancedPlayerInput[m
+ DefaultInputComponentClass=/Script/EnhancedInput.EnhancedInputComponent[m
+ DefaultTouchInterface=/Engine/MobileResources/HUD/DefaultVirtualJoysticks.DefaultVirtualJoysticks[m
