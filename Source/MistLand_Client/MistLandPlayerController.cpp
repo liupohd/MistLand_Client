@@ -46,11 +46,11 @@ void AMistLandPlayerController::BindExplorationInput()
         return;
     }
 
-    ExplorationContext = NewObject<UInputMappingContext>(this, TEXT("MistLandExplorationMapping"));
+    ExplorationContext = NewObject<UInputMappingContext>(this, FName(TEXT("MistLandExplorationMapping")));
 
     const auto MakeAction = [this](const TCHAR* Name, EInputActionValueType ValueType)
     {
-        UInputAction* Action = NewObject<UInputAction>(this, Name);
+        UInputAction* Action = NewObject<UInputAction>(this, FName(Name));
         Action->ValueType = ValueType;
         return Action;
     };
