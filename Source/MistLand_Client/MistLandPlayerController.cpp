@@ -139,8 +139,16 @@ void AMistLandPlayerController::BindExplorationInput()
 
     Enhanced->BindAction(ForwardAction, ETriggerEvent::Triggered, this,
         &AMistLandPlayerController::HandleForward);
+    Enhanced->BindAction(ForwardAction, ETriggerEvent::Completed, this,
+        &AMistLandPlayerController::HandleForwardReleased);
+    Enhanced->BindAction(ForwardAction, ETriggerEvent::Canceled, this,
+        &AMistLandPlayerController::HandleForwardReleased);
     Enhanced->BindAction(RightAction, ETriggerEvent::Triggered, this,
         &AMistLandPlayerController::HandleRight);
+    Enhanced->BindAction(RightAction, ETriggerEvent::Completed, this,
+        &AMistLandPlayerController::HandleRightReleased);
+    Enhanced->BindAction(RightAction, ETriggerEvent::Canceled, this,
+        &AMistLandPlayerController::HandleRightReleased);
     Enhanced->BindAction(MouseYawAction, ETriggerEvent::Triggered, this,
         &AMistLandPlayerController::HandleMouseYaw);
     Enhanced->BindAction(MousePitchAction, ETriggerEvent::Triggered, this,
@@ -195,6 +203,8 @@ void AMistLandPlayerController::BindExplorationInput()
 
 void AMistLandPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    MoveForwardAxis = 0.0f;
+    MoveRightAxis = 0.0f;
     if (ExplorationContext)
     {
         if (ULocalPlayer* LocalPlayer = GetLocalPlayer())
@@ -212,22 +222,34 @@ void AMistLandPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason
 
 void AMistLandPlayerController::HandleForward(const FInputActionValue& Value)
 {
+    MoveForwardAxis = Value.Get<float>();
     if (APawn* ControlledPawn = GetPawn())
     {
         const FRotator YawOnly(0.0f, GetControlRotation().Yaw, 0.0f);
         ControlledPawn->AddMovementInput(
-            FRotationMatrix(YawOnly).GetUnitAxis(EAxis::X), Value.Get<float>());
+            FRotationMatrix(YawOnly).GetUnitAxis(EAxis::X), MoveForwardAxis);
     }
 }
 
 void AMistLandPlayerController::HandleRight(const FInputActionValue& Value)
 {
+    MoveRightAxis = Value.Get<float>();
     if (APawn* ControlledPawn = GetPawn())
     {
         const FRotator YawOnly(0.0f, GetControlRotation().Yaw, 0.0f);
         ControlledPawn->AddMovementInput(
-            FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y), Value.Get<float>());
+            FRotationMatrix(YawOnly).GetUnitAxis(EAxis::Y), MoveRightAxis);
     }
+}
+
+void AMistLandPlayerController::HandleForwardReleased()
+{
+    MoveForwardAxis = 0.0f;
+}
+
+void AMistLandPlayerController::HandleRightReleased()
+{
+    MoveRightAxis = 0.0f;
 }
 
 void AMistLandPlayerController::ApplyCameraDelta(float YawDelta, float PitchDelta)
@@ -330,12 +352,26 @@ void AMistLandPlayerController::HandleDodge()
     if (AMistLandExplorerCharacter* ControlledCharacter =
             Cast<AMistLandExplorerCharacter>(GetCharacter()))
     {
-        FVector DodgeDirection = ControlledCharacter->GetLastMovementInputVector();
-        if (DodgeDirection.IsNearlyZero())
+        const FRotator YawOnly(0.0f, GetControlRotation().Yaw, 0.0f);
+        const FRotationMatrix CameraBasis(YawOnly);
+
+        // Combine both live input axes, including WASD diagonals and analog.
+        // The Pawn's last consumed input may be only one prior component.
+        const FVector2D MoveAxes(MoveForwardAxis, MoveRightAxis);
+        FVector DodgeDirection;
+        if (MoveAxes.SizeSquared() > FMath::Square(0.12f))
         {
-            const FRotator YawOnly(0.0f, GetControlRotation().Yaw, 0.0f);
-            DodgeDirection = FRotationMatrix(YawOnly).GetUnitAxis(EAxis::X);
+            DodgeDirection =
+                CameraBasis.GetUnitAxis(EAxis::X) * MoveAxes.X +
+                CameraBasis.GetUnitAxis(EAxis::Y) * MoveAxes.Y;
+            DodgeDirection = DodgeDirection.GetSafeNormal2D();
         }
+        else
+        {
+            // With no held movement, always go toward the camera's yaw.
+            DodgeDirection = CameraBasis.GetUnitAxis(EAxis::X);
+        }
+
         ControlledCharacter->RequestDodge(DodgeDirection);
     }
 }

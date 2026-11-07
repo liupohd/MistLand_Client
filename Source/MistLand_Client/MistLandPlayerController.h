@@ -84,9 +84,15 @@ private:
     UPROPERTY(Transient)
     TArray<TObjectPtr<UInputAction>> CombatSlotActions;
 
+    // Last live Enhanced Input axes (never stale consumed Pawn movement).
+    float MoveForwardAxis = 0.0f;
+    float MoveRightAxis = 0.0f;
+
     void BindExplorationInput();
     void HandleForward(const FInputActionValue& Value);
     void HandleRight(const FInputActionValue& Value);
+    void HandleForwardReleased();
+    void HandleRightReleased();
     void HandleMouseYaw(const FInputActionValue& Value);
     void HandleMousePitch(const FInputActionValue& Value);
     void HandleStickYaw(const FInputActionValue& Value);

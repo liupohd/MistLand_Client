@@ -490,6 +490,26 @@ float AMistLandExplorerCharacter::GetHorizontalSpeedForAnimation() const
     return GetVelocity().Size2D();
 }
 
+FVector2D AMistLandExplorerCharacter::GetDodgeDirectionForAnimation() const
+{
+    // Animation state is derived from the real replicated dodge window and
+    // simulated velocity. Input direction is never assumed authoritative.
+    if (!bDodgeTravelActive)
+    {
+        return FVector2D::ZeroVector;
+    }
+
+    const FVector TravelDirection = GetVelocity().GetSafeNormal2D();
+    if (TravelDirection.IsNearlyZero())
+    {
+        return FVector2D::ZeroVector;
+    }
+
+    return FVector2D(
+        FVector::DotProduct(GetActorForwardVector(), TravelDirection),
+        FVector::DotProduct(GetActorRightVector(), TravelDirection));
+}
+
 float AMistLandExplorerCharacter::GetStaminaFraction() const
 {
     return MaxStamina > 0.0f

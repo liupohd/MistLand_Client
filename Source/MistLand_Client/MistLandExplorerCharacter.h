@@ -92,6 +92,14 @@ public:
     UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
     float GetHorizontalSpeedForAnimation() const;
 
+    /** Server-authorized movement state, already replicated by C17. */
+    UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
+    bool IsDodgingForAnimation() const { return bDodgeTravelActive; }
+
+    /** Dodge travel direction relative to actor: X forward, Y right. */
+    UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
+    FVector2D GetDodgeDirectionForAnimation() const;
+
 protected:
     /** Temporary visual defaults from the Unreal Third Person content pack.
      * If a subclass already assigns a mesh, we never replace it.

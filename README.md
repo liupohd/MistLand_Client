@@ -55,3 +55,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C20 — Correção de zoom com alvo travado
 [C20 — zoom manual e aproximação automática](docs/MISTLAND_C20_CORRECAO_ZOOM_LOCK.md): a roda controla zoom em qualquer estado; Q/E e D-pad continuam alternando alvos. Com lock-on a câmera aproxima ao chegar perto do alvo (até 185 cm por padrão), mantendo um ajuste manual independente e retornando ao zoom anterior após destravar. Esquiva C18 preservada.
+
+## C21 — Direção da esquiva e estado de animação
+[C21 — esquiva diagonal](docs/MISTLAND_C21_ESQUIVA_DIRECIONAL.md): Alt considera os dois eixos ativos (W+D/S+A/analógico) e, ao soltar os comandos, volta a esquivar para a frente da câmera; as animações podem ler o dodge já replicado e a direção local. Mantidos C18 e C20.
