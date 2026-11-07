@@ -134,9 +134,13 @@ protected:
     float DodgeCooldown = 0.85f;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "0"))
-    // C16: longer ground dodge; tune from PIE feedback without changing
-    // sprint, braking, cooldown or stamina cost. Server applies the impulse.
-    float DodgeImpulse = 1600.0f;
+    // C17: sustained ground dodge, rather than a single instantly braked burst.
+    // The server sets direction, speed, duration, stamina cost and cooldown.
+    float DodgeImpulse = 2500.0f;
+
+    /** Time in seconds with reduced ground braking during an authorized dodge. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "0.05", ClampMax = "0.8"))
+    float DodgeTravelDuration = 0.42f;
 
     /** Native crouch tuning. Animation must come from the avatar's Anim Blueprint. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "60"))
@@ -218,6 +222,20 @@ private:
     bool bSprintRequested = false;
     float LastStaminaSpendTime = -10000.0f;
     float LastDodgeTime = -10000.0f;
+    float DodgeTravelEndTime = -10000.0f;
+
+    /** Server-owned active window; replicated for consistent movement settings. */
+    UPROPERTY(ReplicatedUsing = OnRep_DodgeTravel)
+    bool bDodgeTravelActive = false;
+
+    /** Cached movement values so a future avatar/Blueprint keeps its profile. */
+    bool bDodgeMovementDefaultsCaptured = false;
+    float NormalGroundFriction = 7.0f;
+    float NormalBrakingFriction = 7.0f;
+    float NormalBrakingDecelerationWalking = 2600.0f;
+
+    UFUNCTION()
+    void OnRep_DodgeTravel();
 
     UFUNCTION()
     void OnRep_Sprinting();
@@ -235,6 +253,7 @@ private:
     void ServerRequestDodge(FVector DesiredWorldDirection);
 
     void PerformDodgeOnServer(const FVector& DesiredWorldDirection);
+    void ApplyDodgeMovementSettings();
     void ApplyMovementSpeed();
     void ApplyCombatStrafeMovement();
     void SetCombatStrafeRequested(bool bRequested);

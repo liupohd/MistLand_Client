@@ -76,6 +76,16 @@ void AMistLandExplorerCharacter::BeginPlay()
 {
     Super::BeginPlay();
 
+    // Cache the configured CharacterMovement defaults before the first dodge.
+    // Do not overwrite customization in a future character Blueprint.
+    if (const UCharacterMovementComponent* Movement = GetCharacterMovement())
+    {
+        NormalGroundFriction = Movement->GroundFriction;
+        NormalBrakingFriction = Movement->BrakingFriction;
+        NormalBrakingDecelerationWalking = Movement->BrakingDecelerationWalking;
+        bDodgeMovementDefaultsCaptured = true;
+    }
+
     // Dedicated servers only simulate the character; they do not load preview visuals.
     if (GetNetMode() == NM_DedicatedServer)
     {
@@ -227,10 +237,16 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
     }
 
     const float Now = GetWorld()->GetTimeSeconds();
+    if (bDodgeTravelActive && Now >= DodgeTravelEndTime)
+    {
+        bDodgeTravelActive = false;
+        ApplyDodgeMovementSettings();
+    }
+
     const UCharacterMovementComponent* Movement = GetCharacterMovement();
     const bool bMoving = GetVelocity().SizeSquared2D() > FMath::Square(20.0f);
     const bool bMaySprint = bSprintRequested && Movement->IsMovingOnGround()
-        && !bIsCrouched && !Movement->bWantsToCrouch
+        && !bDodgeTravelActive && !bIsCrouched && !Movement->bWantsToCrouch
         && bMoving && CurrentStamina > 0.0f;
 
     if (bMaySprint)
@@ -332,8 +348,9 @@ void AMistLandExplorerCharacter::ServerRequestDodge_Implementation(FVector Desir
 void AMistLandExplorerCharacter::PerformDodgeOnServer(const FVector& DesiredWorldDirection)
 {
     if (!HasAuthority() || !GetCharacterMovement()->IsMovingOnGround()
-        || bIsCrouched || GetCharacterMovement()->bWantsToCrouch
-        || CurrentStamina < DodgeStaminaCost || DesiredWorldDirection.ContainsNaN())
+        || bDodgeTravelActive || bIsCrouched ||
+        GetCharacterMovement()->bWantsToCrouch ||
+        CurrentStamina < DodgeStaminaCost || DesiredWorldDirection.ContainsNaN())
     {
         return;
     }
@@ -367,12 +384,52 @@ void AMistLandExplorerCharacter::PerformDodgeOnServer(const FVector& DesiredWorl
         ApplyMovementSpeed();
     }
 
+    // Keep the speed for a short, bounded travel window. Without the
+    // temporary braking profile, CharacterMovement decelerates the launch
+    // almost immediately on flat ground; simply raising the impulse is not
+    // sufficient to extend the dodge consistently.
+    bDodgeTravelActive = true;
+    DodgeTravelEndTime = Now + DodgeTravelDuration;
+    ApplyDodgeMovementSettings();
     LaunchCharacter(Direction * DodgeImpulse, true, false);
+}
+
+void AMistLandExplorerCharacter::OnRep_DodgeTravel()
+{
+    ApplyDodgeMovementSettings();
+}
+
+void AMistLandExplorerCharacter::ApplyDodgeMovementSettings()
+{
+    UCharacterMovementComponent* Movement = GetCharacterMovement();
+    if (!Movement)
+    {
+        return;
+    }
+    if (!bDodgeMovementDefaultsCaptured)
+    {
+        NormalGroundFriction = Movement->GroundFriction;
+        NormalBrakingFriction = Movement->BrakingFriction;
+        NormalBrakingDecelerationWalking = Movement->BrakingDecelerationWalking;
+        bDodgeMovementDefaultsCaptured = true;
+    }
+
+    // Uses the existing physics collision and Unreal movement replication.
+    // Zero friction/deceleration is limited strictly to the dodge window.
+    Movement->GroundFriction =
+        bDodgeTravelActive ? 0.0f : NormalGroundFriction;
+    Movement->BrakingFriction =
+        bDodgeTravelActive ? 0.0f : NormalBrakingFriction;
+    Movement->BrakingDecelerationWalking =
+        bDodgeTravelActive ? 0.0f : NormalBrakingDecelerationWalking;
+    ApplyMovementSpeed();
 }
 
 void AMistLandExplorerCharacter::ApplyMovementSpeed()
 {
-    GetCharacterMovement()->MaxWalkSpeed = bIsSprinting ? SprintSpeed : JogSpeed;
+    GetCharacterMovement()->MaxWalkSpeed = bDodgeTravelActive
+        ? FMath::Max(DodgeImpulse, JogSpeed)
+        : (bIsSprinting ? SprintSpeed : JogSpeed);
 }
 
 void AMistLandExplorerCharacter::OnRep_Sprinting()
@@ -399,6 +456,7 @@ void AMistLandExplorerCharacter::GetLifetimeReplicatedProps(
     DOREPLIFETIME_CONDITION(AMistLandExplorerCharacter, CurrentStamina, COND_OwnerOnly);
     DOREPLIFETIME(AMistLandExplorerCharacter, bIsSprinting);
     DOREPLIFETIME(AMistLandExplorerCharacter, bCombatStrafing);
+    DOREPLIFETIME(AMistLandExplorerCharacter, bDodgeTravelActive);
 }
 
 AActor* AMistLandExplorerCharacter::GetLockedCombatTarget() const
