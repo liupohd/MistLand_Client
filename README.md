@@ -79,3 +79,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C28 — Checkpoint para retomar animações Game Animation Sample
 [C28 — retomada GASP + QingGong](docs/MISTLAND_C28_CHECKPOINT_GASP_QINGGONG.md): projeto GASP 5.8 instalado; pastas Crouch e Avoidance identificadas; nenhuma animação migrada ainda. Retomada: escolher clipes reais de crouch idle/walk e esquivas no editor, migrar, retargetar e ligar ao AnimBP C27. Somente documentação, sem alterar gameplay.
+
+## C29 — Rastreamento do boot original
+[C29 — GameRoot / startup.lua / main.lua / init_ctrl.lua / play.lua](docs/MISTLAND_C29_BOOT_ORIGINAL.md): mapeado o boot Unity da pasta `Game/Scripts/Boot`, tela de loading e sequência até `LoginCtrl.StartLogin`; Unreal atualmente entra direto em `MistLand_World` pelo `Engine.GameInstance`. Somente auditoria, sem alterar gameplay ou servidores.
