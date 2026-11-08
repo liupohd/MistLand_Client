@@ -88,3 +88,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C31 — Loading real durante troca de mapa
 [C31 — MoviePlayer e Slate no Boot](docs/MISTLAND_C31_LOADING_REAL.md): a transição real do mapa mostra MISTLAND / CARREGANDO MUNDO sem porcentagem fictícia, fecha automaticamente ao concluir; visual apenas em Standalone/packaged, sem interferir no Dedicated Server nem alterar o gameplay C30.
+
+## C32 — Frontend de entrada do MMORPG
+[C32 — Boot com tela inicial Entry](docs/MISTLAND_C32_FRONTEND_NATIVO.md): cliente e editor passam a iniciar no mapa Entry do Engine com tela Slate roxa/dourada e um botão de entrada local somente para desenvolvimento; o mundo e o Dedicated Server continuam em MistLand_World. Login real ainda não conectado; sem senha, usuário ou bypass de autenticação em Shipping.

@@ -2,6 +2,9 @@
 
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
+class SWidget;
+class UGameViewportClient;
+
 #include "MistLandGameInstance.generated.h"
 
 /** Startup lifecycle for the client and dedicated world, not authentication. */
@@ -63,6 +66,17 @@ private:
 
     FDelegateHandle PreLoadMapDelegateHandle;
     FDelegateHandle PostLoadMapDelegateHandle;
+
+    // Slate UI lives only in the local client and is cleaned up on travel.
+    TSharedPtr<SWidget> FrontEndWidget;
+    TWeakObjectPtr<UGameViewportClient> FrontEndViewport;
+
+    void RefreshFrontEndForWorld(UWorld* World);
+    void ShowFrontEnd();
+    void HideFrontEnd();
+#if !UE_BUILD_SHIPPING
+    void EnterWorldForDevelopment();
+#endif
 
     void SetBootPhase(EMistLandBootPhase NewPhase);
     void HandlePreLoadMap(const FString& InMapName);

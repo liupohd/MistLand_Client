@@ -1,10 +1,13 @@
 #include "MistLandGameInstance.h"
 
 #include "Engine/World.h"
+#include "Engine/GameViewportClient.h"
+#include "Kismet/GameplayStatics.h"
 #include "UObject/UObjectGlobals.h"
 #include "MoviePlayer.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SThrobber.h"
+#include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
@@ -33,11 +36,15 @@ void UMistLandGameInstance::OnStart()
     if (UWorld* World = GetWorld())
     {
         HandlePostLoadMap(World);
+        // OnStart can run after the map delegate but before the viewport is
+        // attached. Recheck so the very first boot shows its menu.
+        RefreshFrontEndForWorld(World);
     }
 }
 
 void UMistLandGameInstance::Shutdown()
 {
+    HideFrontEnd();
     SetBootPhase(EMistLandBootPhase::ShuttingDown);
 
     if (PreLoadMapDelegateHandle.IsValid())
@@ -157,6 +164,7 @@ void UMistLandGameInstance::HandlePostLoadMap(UWorld* LoadedWorld)
     if (NewMapName == LoadedMapName &&
         BootPhase == EMistLandBootPhase::MapLoaded)
     {
+        RefreshFrontEndForWorld(LoadedWorld);
         return;
     }
 
@@ -165,4 +173,159 @@ void UMistLandGameInstance::HandlePostLoadMap(UWorld* LoadedWorld)
     SetBootPhase(EMistLandBootPhase::MapLoaded);
     UE_LOG(LogTemp, Display, TEXT("MistLand Boot: map loaded: %s"),
         *LoadedMapName);
+
+    RefreshFrontEndForWorld(LoadedWorld);
 }
+
+void UMistLandGameInstance::RefreshFrontEndForWorld(UWorld* World)
+{
+    if (!IsValid(World) ||
+        !World->IsGameWorld() ||
+        World->GetGameInstance() != this ||
+        IsRunningDedicatedServer())
+    {
+        return;
+    }
+
+    // The built-in Entry level has no Manny/world geometry. Only that map
+    // owns the frontend. Other maps retain their normal gameplay/input.
+    if (UGameplayStatics::GetCurrentLevelName(World, true) == TEXT("Entry"))
+    {
+        ShowFrontEnd();
+    }
+    else
+    {
+        HideFrontEnd();
+    }
+}
+
+void UMistLandGameInstance::ShowFrontEnd()
+{
+    if (IsRunningDedicatedServer() || FrontEndWidget.IsValid())
+    {
+        return;
+    }
+
+    UGameViewportClient* Viewport = GetGameViewportClient();
+    if (!Viewport || Viewport->GetGameInstance() != this)
+    {
+        return;
+    }
+
+    TSharedRef<SVerticalBox> Panel = SNew(SVerticalBox);
+
+    Panel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 18.0f)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("MISTLAND")))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 56))
+        .ColorAndOpacity(FSlateColor(FLinearColor(0.9f, 0.71f, 0.36f, 1.0f)))
+    ];
+
+    Panel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 28.0f)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("O MUNDO AGUARDA")))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 17))
+        .ColorAndOpacity(FSlateColor(FLinearColor(0.84f, 0.80f, 0.90f, 1.0f)))
+    ];
+
+    Panel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 14.0f)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("LOGIN: aguardando integracao com o LoginServer")))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 13))
+        .ColorAndOpacity(FSlateColor(FLinearColor(0.77f, 0.72f, 0.81f, 1.0f)))
+    ];
+
+#if !UE_BUILD_SHIPPING
+    Panel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 12.0f, 0.0f, 0.0f)
+    [
+        SNew(SButton)
+        .Text(FText::FromString(TEXT("ENTRAR NO MUNDO (DESENVOLVIMENTO)")))
+        .ContentPadding(FMargin(26.0f, 13.0f))
+        .ButtonColorAndOpacity(FLinearColor(0.58f, 0.36f, 0.72f, 1.0f))
+        .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
+        {
+            if (UMistLandGameInstance* Instance = WeakSelf.Get())
+            {
+                Instance->EnterWorldForDevelopment();
+            }
+            return FReply::Handled();
+        })
+    ];
+#else
+    Panel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 12.0f, 0.0f, 0.0f)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("Acesso indisponivel ate conectar autenticacao real")))
+        .ColorAndOpacity(FSlateColor(FLinearColor(0.9f, 0.71f, 0.36f, 1.0f)))
+    ];
+#endif
+
+    TSharedRef<SWidget> Screen =
+        SNew(SBorder)
+        .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+        .BorderBackgroundColor(FLinearColor(0.042f, 0.018f, 0.075f, 1.0f))
+        .HAlign(HAlign_Center)
+        .VAlign(VAlign_Center)
+        [
+            Panel
+        ];
+
+    FrontEndWidget = Screen;
+    FrontEndViewport = Viewport;
+    Viewport->AddViewportWidgetContent(Screen, 200);
+    UE_LOG(LogTemp, Display, TEXT("MistLand Boot: frontend ativo no mapa Entry."));
+}
+
+void UMistLandGameInstance::HideFrontEnd()
+{
+    if (!FrontEndWidget.IsValid())
+    {
+        return;
+    }
+
+    if (UGameViewportClient* Viewport = FrontEndViewport.Get())
+    {
+        Viewport->RemoveViewportWidgetContent(FrontEndWidget.ToSharedRef());
+    }
+
+    FrontEndWidget.Reset();
+    FrontEndViewport.Reset();
+}
+
+#if !UE_BUILD_SHIPPING
+void UMistLandGameInstance::EnterWorldForDevelopment()
+{
+    UWorld* World = GetWorld();
+    if (!World ||
+        World->GetNetMode() != NM_Standalone ||
+        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry"))
+    {
+        UE_LOG(LogTemp, Warning,
+            TEXT("MistLand Boot: entrada de desenvolvimento apenas no Entry local standalone."));
+        return;
+    }
+
+    // Explicit local developer-only travel. Not account authentication.
+    HideFrontEnd();
+    UE_LOG(LogTemp, Display, TEXT("MistLand Boot: abrindo mundo local em modo desenvolvimento."));
+    UGameplayStatics::OpenLevel(World, FName(TEXT("MistLand_World")), true);
+}
+#endif
