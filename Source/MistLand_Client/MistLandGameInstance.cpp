@@ -14,6 +14,8 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SThrobber.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
@@ -423,122 +425,419 @@ void UMistLandGameInstance::ShowFrontEnd()
 
 void UMistLandGameInstance::ShowAccountFrontEnd()
 {
-    // The loading screen is left only after a real successful check.
-    if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
-        IsRunningDedicatedServer() ||
-        !FrontEndWidget.IsValid())
+    // Only the website's validated UpToDate result may reveal account screens.
+    ShowLoginPage();
+}
+
+void UMistLandGameInstance::ClearAccountInputs()
+{
+    if (LoginPasswordInput.IsValid())
     {
-        return;
+        LoginPasswordInput->SetText(FText::GetEmpty());
+    }
+    if (RegisterPasswordInput.IsValid())
+    {
+        RegisterPasswordInput->SetText(FText::GetEmpty());
+    }
+    if (RegisterPasswordConfirmInput.IsValid())
+    {
+        RegisterPasswordConfirmInput->SetText(FText::GetEmpty());
     }
 
+    LoginAccountInput.Reset();
+    LoginPasswordInput.Reset();
+    LoginFeedback.Reset();
+    RegisterAccountInput.Reset();
+    RegisterEmailInput.Reset();
+    RegisterPasswordInput.Reset();
+    RegisterPasswordConfirmInput.Reset();
+    RegisterFeedback.Reset();
+}
+
+void UMistLandGameInstance::ReplaceFrontEndScreen(const TSharedRef<SWidget>& Screen)
+{
     UWorld* World = GetWorld();
     UGameViewportClient* Viewport = FrontEndViewport.Get();
-    if (!IsValid(World) ||
-        World->GetGameInstance() != this ||
-        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry") ||
-        !Viewport ||
-        Viewport->GetGameInstance() != this)
+    if (!World || World->GetGameInstance() != this ||
+        !Viewport || Viewport->GetGameInstance() != this ||
+        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry"))
     {
         return;
     }
 
-    TSharedRef<SVerticalBox> AccountPanel = SNew(SVerticalBox);
+    if (FrontEndWidget.IsValid())
+    {
+        Viewport->RemoveViewportWidgetContent(FrontEndWidget.ToSharedRef());
+    }
 
-    AccountPanel->AddSlot()
-    .AutoHeight()
-    .HAlign(HAlign_Center)
-    .Padding(0.0f, 0.0f, 0.0f, 22.0f)
-    [
-        SNew(STextBlock)
-        .Text(FText::FromString(TEXT("MISTLAND")))
-        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 56))
-        .ColorAndOpacity(FSlateColor(FLinearColor(0.9f, 0.71f, 0.36f, 1.0f)))
-    ];
+    FrontEndWidget = Screen;
+    UpdateStatusWidget.Reset();
+    Viewport->AddViewportWidgetContent(Screen, 200);
+}
 
-    AccountPanel->AddSlot()
-    .AutoHeight()
-    .HAlign(HAlign_Center)
-    .Padding(0.0f, 0.0f, 0.0f, 22.0f)
-    [
-        SNew(STextBlock)
-        .Text(FText::FromString(TEXT("LOGIN / REGISTRO")))
-        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 19))
-        .ColorAndOpacity(FSlateColor(FLinearColor(0.84f, 0.80f, 0.90f, 1.0f)))
-    ];
+void UMistLandGameInstance::ShowLoginPage()
+{
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        IsRunningDedicatedServer() || !FrontEndWidget.IsValid())
+    {
+        return;
+    }
 
-    AccountPanel->AddSlot()
-    .AutoHeight()
-    .HAlign(HAlign_Center)
-    .Padding(0.0f, 0.0f, 0.0f, 18.0f)
-    [
-        SNew(STextBlock)
-        .Text(FText::FromString(TEXT("Atualizacoes verificadas. LoginServer ainda nao conectado.")))
-        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 14))
-        .ColorAndOpacity(FSlateColor(FLinearColor(0.79f, 0.75f, 0.84f, 1.0f)))
-    ];
+    ClearAccountInputs();
+    ReplaceFrontEndScreen(BuildLoginPage());
+    UE_LOG(LogTemp, Display, TEXT("MistLand Boot: pagina de login exibida."));
+}
 
-    // Only the UI separation is implemented here. No fake credentials,
-    // registration, or authentication success is introduced.
-    AccountPanel->AddSlot()
-    .AutoHeight()
-    .HAlign(HAlign_Center)
-    .Padding(0.0f, 0.0f, 0.0f, 12.0f)
-    [
-        SNew(SButton)
-        .Text(FText::FromString(TEXT("ENTRAR (EM INTEGRACAO)")))
-        .ContentPadding(FMargin(28.0f, 11.0f))
-        .IsEnabled(false)
-    ];
+void UMistLandGameInstance::ShowRegistrationPage()
+{
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        IsRunningDedicatedServer() || !FrontEndWidget.IsValid())
+    {
+        return;
+    }
 
-    AccountPanel->AddSlot()
-    .AutoHeight()
-    .HAlign(HAlign_Center)
-    .Padding(0.0f, 0.0f, 0.0f, 20.0f)
-    [
-        SNew(SButton)
-        .Text(FText::FromString(TEXT("CRIAR CONTA (EM INTEGRACAO)")))
-        .ContentPadding(FMargin(28.0f, 11.0f))
-        .IsEnabled(false)
-    ];
+    ClearAccountInputs();
+    ReplaceFrontEndScreen(BuildRegistrationPage());
+    UE_LOG(LogTemp, Display, TEXT("MistLand Boot: pagina de cadastro exibida."));
+}
 
-#if !UE_BUILD_SHIPPING
-    AccountPanel->AddSlot()
-    .AutoHeight()
-    .HAlign(HAlign_Center)
-    [
-        SNew(SButton)
-        .Text(FText::FromString(TEXT("ENTRAR NO MUNDO (DESENVOLVIMENTO)")))
-        .ContentPadding(FMargin(26.0f, 13.0f))
-        .ButtonColorAndOpacity(FLinearColor(0.58f, 0.36f, 0.72f, 1.0f))
-        .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
-        {
-            if (UMistLandGameInstance* Instance = WeakSelf.Get())
-            {
-                Instance->EnterWorldForDevelopment();
-            }
-            return FReply::Handled();
-        })
-    ];
-#endif
-
-    TSharedRef<SWidget> AccountScreen =
-        SNew(SBorder)
+TSharedRef<SWidget> UMistLandGameInstance::BuildLoginPage()
+{
+    return SNew(SBorder)
         .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
         .BorderBackgroundColor(FLinearColor(0.042f, 0.018f, 0.075f, 1.0f))
         .HAlign(HAlign_Center)
         .VAlign(VAlign_Center)
         [
-            AccountPanel
+            SNew(SBox)
+            .WidthOverride(460.0f)
+            [
+                SNew(SBorder)
+                .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+                .BorderBackgroundColor(FLinearColor(0.12f, 0.065f, 0.18f, 1.0f))
+                .Padding(FMargin(37.0f, 32.0f))
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                    .Padding(0.0f, 0.0f, 0.0f, 9.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("MISTLAND")))
+                        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 47))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.91f, 0.72f, 0.36f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                    .Padding(0.0f, 0.0f, 0.0f, 25.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("ENTRAR NA SUA CONTA")))
+                        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 17))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.86f, 0.82f, 0.92f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 6.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("USUARIO OU E-MAIL")))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.91f, 0.72f, 0.36f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 17.0f)
+                    [
+                        SAssignNew(LoginAccountInput, SEditableTextBox)
+                        .HintText(FText::FromString(TEXT("Digite sua conta")))
+                        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 15))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 6.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("SENHA")))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.91f, 0.72f, 0.36f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 20.0f)
+                    [
+                        SAssignNew(LoginPasswordInput, SEditableTextBox)
+                        .HintText(FText::FromString(TEXT("Digite sua senha")))
+                        .IsPassword(true)
+                        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 15))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
+                    .Padding(0.0f, 0.0f, 0.0f, 12.0f)
+                    [
+                        SNew(SButton)
+                        .Text(FText::FromString(TEXT("ENTRAR")))
+                        .HAlign(HAlign_Center)
+                        .ContentPadding(FMargin(22.0f, 13.0f))
+                        .ButtonColorAndOpacity(FLinearColor(0.59f, 0.37f, 0.74f, 1.0f))
+                        .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
+                        {
+                            if (UMistLandGameInstance* Instance = WeakSelf.Get())
+                            {
+                                Instance->SubmitLoginForm();
+                            }
+                            return FReply::Handled();
+                        })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
+                    .Padding(0.0f, 0.0f, 0.0f, 15.0f)
+                    [
+                        SNew(SButton)
+                        .Text(FText::FromString(TEXT("CRIAR CONTA")))
+                        .HAlign(HAlign_Center)
+                        .ContentPadding(FMargin(22.0f, 11.0f))
+                        .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
+                        {
+                            if (UMistLandGameInstance* Instance = WeakSelf.Get())
+                            {
+                                Instance->ShowRegistrationPage();
+                            }
+                            return FReply::Handled();
+                        })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                    .Padding(0.0f, 0.0f, 0.0f, 18.0f)
+                    [
+                        SAssignNew(LoginFeedback, STextBlock)
+                        .Text(FText::FromString(
+                            TEXT("Autenticacao sera conectada ao LoginServer.")))
+                        .AutoWrapText(true)
+                        .Justification(ETextJustify::Center)
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.75f, 0.72f, 0.83f, 1.0f)))
+                    ]
+#if !UE_BUILD_SHIPPING
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                    [
+                        SNew(SButton)
+                        .Text(FText::FromString(TEXT("ENTRAR NO MUNDO (DESENVOLVIMENTO)")))
+                        .ContentPadding(FMargin(18.0f, 9.0f))
+                        .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
+                        {
+                            if (UMistLandGameInstance* Instance = WeakSelf.Get())
+                            {
+                                Instance->EnterWorldForDevelopment();
+                            }
+                            return FReply::Handled();
+                        })
+                    ]
+#endif
+                ]
+            ]
         ];
+}
 
-    // Remove the loading widget entirely; this is not a mixed screen.
-    Viewport->RemoveViewportWidgetContent(FrontEndWidget.ToSharedRef());
-    FrontEndWidget = AccountScreen;
-    UpdateStatusWidget.Reset();
-    Viewport->AddViewportWidgetContent(AccountScreen, 200);
+TSharedRef<SWidget> UMistLandGameInstance::BuildRegistrationPage()
+{
+    return SNew(SBorder)
+        .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+        .BorderBackgroundColor(FLinearColor(0.042f, 0.018f, 0.075f, 1.0f))
+        .HAlign(HAlign_Center)
+        .VAlign(VAlign_Center)
+        [
+            SNew(SBox)
+            .WidthOverride(480.0f)
+            [
+                SNew(SBorder)
+                .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+                .BorderBackgroundColor(FLinearColor(0.12f, 0.065f, 0.18f, 1.0f))
+                .Padding(FMargin(37.0f, 27.0f))
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                    .Padding(0.0f, 0.0f, 0.0f, 8.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("MISTLAND")))
+                        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 44))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.91f, 0.72f, 0.36f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                    .Padding(0.0f, 0.0f, 0.0f, 21.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("CRIAR UMA NOVA CONTA")))
+                        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 17))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.86f, 0.82f, 0.92f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 6.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("USUARIO")))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(0.91f, 0.72f, 0.36f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 12.0f)
+                    [
+                        SAssignNew(RegisterAccountInput, SEditableTextBox)
+                        .HintText(FText::FromString(TEXT("Escolha um nome de usuario")))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 6.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("E-MAIL")))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(0.91f, 0.72f, 0.36f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 12.0f)
+                    [
+                        SAssignNew(RegisterEmailInput, SEditableTextBox)
+                        .HintText(FText::FromString(TEXT("voce@exemplo.com")))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 6.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("SENHA")))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(0.91f, 0.72f, 0.36f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 12.0f)
+                    [
+                        SAssignNew(RegisterPasswordInput, SEditableTextBox)
+                        .HintText(FText::FromString(TEXT("Minimo de 8 caracteres")))
+                        .IsPassword(true)
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 6.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("CONFIRMAR SENHA")))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(0.91f, 0.72f, 0.36f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight()
+                    .Padding(0.0f, 0.0f, 0.0f, 19.0f)
+                    [
+                        SAssignNew(RegisterPasswordConfirmInput, SEditableTextBox)
+                        .HintText(FText::FromString(TEXT("Repita a senha")))
+                        .IsPassword(true)
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
+                    .Padding(0.0f, 0.0f, 0.0f, 12.0f)
+                    [
+                        SNew(SButton)
+                        .Text(FText::FromString(TEXT("CADASTRAR")))
+                        .HAlign(HAlign_Center)
+                        .ContentPadding(FMargin(22.0f, 13.0f))
+                        .ButtonColorAndOpacity(FLinearColor(0.59f, 0.37f, 0.74f, 1.0f))
+                        .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
+                        {
+                            if (UMistLandGameInstance* Instance = WeakSelf.Get())
+                            {
+                                Instance->SubmitRegistrationForm();
+                            }
+                            return FReply::Handled();
+                        })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
+                    .Padding(0.0f, 0.0f, 0.0f, 14.0f)
+                    [
+                        SNew(SButton)
+                        .Text(FText::FromString(TEXT("VOLTAR PARA LOGIN")))
+                        .HAlign(HAlign_Center)
+                        .ContentPadding(FMargin(22.0f, 11.0f))
+                        .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
+                        {
+                            if (UMistLandGameInstance* Instance = WeakSelf.Get())
+                            {
+                                Instance->ShowLoginPage();
+                            }
+                            return FReply::Handled();
+                        })
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                    [
+                        SAssignNew(RegisterFeedback, STextBlock)
+                        .Text(FText::FromString(
+                            TEXT("Registro ainda nao conectado ao servidor de contas.")))
+                        .AutoWrapText(true)
+                        .Justification(ETextJustify::Center)
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.75f, 0.72f, 0.83f, 1.0f)))
+                    ]
+                ]
+            ]
+        ];
+}
 
-    UE_LOG(LogTemp, Display,
-        TEXT("MistLand Boot: verificacao concluida; tela de login/registro aberta."));
+void UMistLandGameInstance::SubmitLoginForm()
+{
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        !LoginFeedback.IsValid() ||
+        !LoginAccountInput.IsValid() ||
+        !LoginPasswordInput.IsValid())
+    {
+        return;
+    }
+
+    const FString Account = LoginAccountInput->GetText().ToString().TrimStartAndEnd();
+    const bool bHasPassword = !LoginPasswordInput->GetText().IsEmpty();
+    if (Account.IsEmpty() || !bHasPassword)
+    {
+        LoginFeedback->SetText(FText::FromString(
+            TEXT("Preencha o usuario e a senha.")));
+        return;
+    }
+
+    // This block implements the UI only. Do not send credentials to the
+    // unauthenticated C07 LoginServer or the legacy insecure PHP adapter.
+    LoginFeedback->SetText(FText::FromString(
+        TEXT("LoginServer ainda nao integrado. Nenhum dado foi enviado.")));
+}
+
+void UMistLandGameInstance::SubmitRegistrationForm()
+{
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        !RegisterFeedback.IsValid() ||
+        !RegisterAccountInput.IsValid() ||
+        !RegisterEmailInput.IsValid() ||
+        !RegisterPasswordInput.IsValid() ||
+        !RegisterPasswordConfirmInput.IsValid())
+    {
+        return;
+    }
+
+    const FString Account = RegisterAccountInput->GetText().ToString().TrimStartAndEnd();
+    const FString Email = RegisterEmailInput->GetText().ToString().TrimStartAndEnd();
+    const FString Password = RegisterPasswordInput->GetText().ToString();
+    const FString Confirmation = RegisterPasswordConfirmInput->GetText().ToString();
+
+    if (Account.Len() < 3 || Account.Len() > 24)
+    {
+        RegisterFeedback->SetText(FText::FromString(
+            TEXT("O usuario deve ter entre 3 e 24 caracteres.")));
+    }
+    else if (!Email.Contains(TEXT("@")) || !Email.Contains(TEXT(".")) ||
+             Email.Len() > 254)
+    {
+        RegisterFeedback->SetText(FText::FromString(
+            TEXT("Informe um endereco de e-mail valido.")));
+    }
+    else if (Password.Len() < 8)
+    {
+        RegisterFeedback->SetText(FText::FromString(
+            TEXT("A senha precisa de pelo menos 8 caracteres.")));
+    }
+    else if (Password != Confirmation)
+    {
+        RegisterFeedback->SetText(FText::FromString(
+            TEXT("As senhas nao coincidem.")));
+    }
+    else
+    {
+        // No account is created, no credential is transmitted or persisted.
+        RegisterFeedback->SetText(FText::FromString(
+            TEXT("Formulario preenchido. Cadastro aguardando servidor de contas.")));
+    }
 }
 
 void UMistLandGameInstance::HideFrontEnd()
@@ -553,6 +852,7 @@ void UMistLandGameInstance::HideFrontEnd()
         Viewport->RemoveViewportWidgetContent(FrontEndWidget.ToSharedRef());
     }
 
+    ClearAccountInputs();
     FrontEndWidget.Reset();
     FrontEndViewport.Reset();
     UpdateStatusWidget.Reset();

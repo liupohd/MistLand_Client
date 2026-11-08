@@ -109,3 +109,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C37 — Verificação automática e transição para o login
 [C37 — fluxo automático no boot](docs/MISTLAND_C37_BOOT_AUTO_TRANSICAO.md): mantida a consulta automática ao site no Entry e a troca imediata ao login/registro em UpToDate; botão de retry aparece apenas em erro. Se há atualização de arquivos, login permanece bloqueado até existir downloader/instalador real.
+
+## C38 — Login e Cadastro separados, com base no cliente PC original
+[C38 — telas de conta](docs/MISTLAND_C38_LOGIN_REGISTRO.md): reimplementados login (usuario/senha) e cadastro (usuario/e-mail/senha/confirmar) na Unreal como paginas navegáveis, roxo/dourado; verificação web segue antes do login. Integração com autenticacao real ainda pendente, sem envio/cache de credenciais nem cadastro fictício.

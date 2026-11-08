@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 class IHttpRequest;
 class STextBlock;
+class SEditableTextBox;
 class SWidget;
 class UGameViewportClient;
 
@@ -89,6 +90,15 @@ private:
     TSharedPtr<SWidget> FrontEndWidget;
     TWeakObjectPtr<UGameViewportClient> FrontEndViewport;
     TSharedPtr<STextBlock> UpdateStatusWidget;
+    // Transient frontend fields; never cache or log a password.
+    TSharedPtr<SEditableTextBox> LoginAccountInput;
+    TSharedPtr<SEditableTextBox> LoginPasswordInput;
+    TSharedPtr<STextBlock> LoginFeedback;
+    TSharedPtr<SEditableTextBox> RegisterAccountInput;
+    TSharedPtr<SEditableTextBox> RegisterEmailInput;
+    TSharedPtr<SEditableTextBox> RegisterPasswordInput;
+    TSharedPtr<SEditableTextBox> RegisterPasswordConfirmInput;
+    TSharedPtr<STextBlock> RegisterFeedback;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> UpdateRequest;
 
     UPROPERTY(Transient)
@@ -100,6 +110,14 @@ private:
     void RefreshFrontEndForWorld(UWorld* World);
     void ShowFrontEnd();
     void ShowAccountFrontEnd();
+    void ShowLoginPage();
+    void ShowRegistrationPage();
+    void ReplaceFrontEndScreen(const TSharedRef<SWidget>& Screen);
+    TSharedRef<SWidget> BuildLoginPage();
+    TSharedRef<SWidget> BuildRegistrationPage();
+    void SubmitLoginForm();
+    void SubmitRegistrationForm();
+    void ClearAccountInputs();
     void HideFrontEnd();
     void BeginUpdateCheck();
     void CancelUpdateCheck();
