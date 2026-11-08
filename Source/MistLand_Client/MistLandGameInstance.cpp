@@ -1,4 +1,5 @@
 #include "MistLandGameInstance.h"
+#include "SMistLandCharacterFrontEnd.h"
 
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
@@ -490,8 +491,44 @@ void UMistLandGameInstance::ShowLoginPage()
 
     ClearAccountInputs();
     ReplaceFrontEndScreen(BuildLoginPage());
+    CharacterFrontEnd.Reset();
     UE_LOG(LogTemp, Display, TEXT("MistLand Boot: pagina de login exibida."));
 }
+
+#if !UE_BUILD_SHIPPING
+void UMistLandGameInstance::ShowCharacterSelectionPreview()
+{
+    // A web login proves only web identity; the native LoginServer has not
+    // validated world admission or returned a character list. C41 is a
+    // clearly labeled local UI preview, never a fake character session.
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        WebSessionToken.Len() != 64 ||
+        !FrontEndWidget.IsValid() ||
+        IsRunningDedicatedServer())
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World || World->GetGameInstance() != this ||
+        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry"))
+    {
+        return;
+    }
+
+    ClearAccountInputs();
+    TSharedRef<SMistLandCharacterFrontEnd> Screen =
+        SNew(SMistLandCharacterFrontEnd)
+        .AccountName(WebAccountName)
+        .OnReturnToLogin(FSimpleDelegate::CreateUObject(
+            this, &UMistLandGameInstance::ShowLoginPage));
+
+    CharacterFrontEnd = Screen;
+    ReplaceFrontEndScreen(Screen);
+    UE_LOG(LogTemp, Display,
+        TEXT("MistLand Boot: previsualizacao local de selecao/criacao aberta. Sem personagens carregados."));
+}
+#endif
 
 void UMistLandGameInstance::ShowRegistrationPage()
 {
@@ -1045,7 +1082,11 @@ void UMistLandGameInstance::ProcessAccountResponse(
         Feedback->SetText(FText::FromString(
             FString::Printf(TEXT("Conta %s autenticada no site. Aguardando integracao com LoginServer."),
                 *WebAccountName)));
-        // Do not open MistLand_World: web tokens are not world permissions.
+        // This is only UI design preview. World and character requests
+        // remain denied until the LoginServer validates the web session.
+#if !UE_BUILD_SHIPPING
+        ShowCharacterSelectionPreview();
+#endif
         return;
     }
 
@@ -1073,6 +1114,7 @@ void UMistLandGameInstance::HideFrontEnd()
     }
 
     ClearAccountInputs();
+    CharacterFrontEnd.Reset();
     FrontEndWidget.Reset();
     FrontEndViewport.Reset();
     UpdateStatusWidget.Reset();

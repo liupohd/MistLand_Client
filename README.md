@@ -118,3 +118,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C40 — Auditoria do fluxo original de seleção/criação de personagens
 [C40 — análise dos Lua e prefabs originais](docs/MISTLAND_C40_AUDITORIA_PERSONAGENS_LEGADO.md): fluxos SC RoleList/Create/Enter, UI de seleção 3D com 3 slots, criação com 8 classes/sexo independente, e diferenças da adaptação Server2 (DEV:1001 não migrar). Checkpoint documental, sem alterar gameplay.
+
+## C41 — Selecao 4 livres + 3 VIP e criacao orientada pelas referencias
+[C41 — frontend Slate real](docs/MISTLAND_C41_TELAS_PERSONAGENS.md): duas telas com 7 slots, categorias e controles de personalizacao; após login web local no desenvolvimento exibe preview da selecao sem fingir personagens/privilegios ou entrada no mundo. Cena 3D e backend autoritativo ainda pendentes.
