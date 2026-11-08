@@ -385,6 +385,15 @@ void UMistLandGameInstance::ShowFrontEnd()
         SNew(SButton)
         .Text(FText::FromString(TEXT("TENTAR VERIFICAR NOVAMENTE")))
         .ContentPadding(FMargin(20.0f, 9.0f))
+        .Visibility_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
+        {
+            const UMistLandGameInstance* Instance = WeakSelf.Get();
+            // The check runs on its own at startup. Manual retry is an
+            // error-recovery action only, never part of the normal flow.
+            return Instance &&
+                Instance->UpdateStatus == EMistLandUpdateStatus::Failed
+                ? EVisibility::Visible : EVisibility::Collapsed;
+        })
         .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
         {
             if (UMistLandGameInstance* Instance = WeakSelf.Get())

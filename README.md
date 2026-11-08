@@ -106,3 +106,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C36 — Tela de atualização separada do login/registro
 [C36 — duas telas de boot](docs/MISTLAND_C36_TELAS_SEPARADAS.md): Entry exibe só atualização; quando site confirma `UpToDate`, troca automaticamente para uma tela independente de login/registro (ainda não integrada ao backend). Em erro, permanece na atualização. Gameplay e servidor preservados.
+
+## C37 — Verificação automática e transição para o login
+[C37 — fluxo automático no boot](docs/MISTLAND_C37_BOOT_AUTO_TRANSICAO.md): mantida a consulta automática ao site no Entry e a troca imediata ao login/registro em UpToDate; botão de retry aparece apenas em erro. Se há atualização de arquivos, login permanece bloqueado até existir downloader/instalador real.
