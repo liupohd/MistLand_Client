@@ -38,7 +38,7 @@ Abre MistLand
 - Mostrar apenas status e progresso reais: conferindo, baixando X/Y bytes, verificando integridade, instalando, atualização concluída, erro/tentar novamente. Sem progresso fabricado.
 - Não permitir que build de produção entre no login quando a verificação obrigatória falhar. Modo de desenvolvimento local pode preservar um acesso explícito ao mundo, sempre identificado como bypass de desenvolvimento e excluído do Shipping.
 - O LoginServer do MistLand é um serviço de login; distribuição de patches/manifesto deve ser serviço próprio do website/CDN/launcher ou endpoint bem definido, não improvisado no handshake de sessão.
-- **O repositório `liupohd/MistLand_Server` na main, inspecionado neste checkpoint, não contém um serviço próprio de distribuição de versões/patches.** O código do `src/loginserver/main.cpp` contém apenas protocolo interno simples; o `src/launcher/main.cpp` inicializa serviços internos. O site ou host de patches externo não foi inspecionado neste checkpoint.
+- **O repositório `liupohd/MistLand_Server` na main, inspecionado neste checkpoint, não contém um serviço próprio de distribuição de versões/patches.** O código do `src/loginserver/main.cpp` contém apenas protocolo interno simples; o `src/launcher/main.cpp` inicializa serviços internos. A inspeção complementar do C34 confirmou o site legado no Drive (ver seção abaixo).
 
 ## Estado atual e próximo passo
 
@@ -48,3 +48,14 @@ Abre MistLand
 - Outros ajustes de boot ainda podem ser definidos antes de alterar o runtime.
 
 Fontes auditadas: Google Drive do Unity em `Assets/Game/Lua/init/init_ctrl.lua`, `init_download.lua`, `init_require.lua` e `Assets/Game/Lua/update.lua`; repositório servidor `liupohd/MistLand_Server` na main.
+
+## C34 — Site original confirmado como origem da verificação (2026-11-08)
+
+- Site original no Drive: `www/api/`, sob o diretório `www` do projeto antigo. Arquivos verificados: `getserverand003.php`, `version.txt` e `update.lua`.
+- `Assets/Game/Lua/init/global_config.lua`: configura `init_urls` para chamar o endpoint `/api/getserverand003.php` do site (ou URLs alternativas por canal/arquivo). O cliente envia na consulta dados de versão local do pacote e recursos.
+- `www/api/getserverand003.php`: responde JSON com `param_list` (inclui URLs de download e controles de atualização), `server_info` (compatibilidade legada) e `version_info`.
+- `version_info.package_info` expõe versão do executável, URL, tamanho e MD5 no formato antigo; `version_info.assets_info` vem de `www/api/version.txt`. A cópia acessada de `version.txt` contém identificador de versão e um `file_list` apontando para `list.zip`, sem hash criptográfico completo de artefatos naquele arquivo.
+- `getserverand003.php` também transmite `update.lua` do site codificado em base64 como `version_info.update_data`. O código legado do cliente usa `loadstring` para interpretar código remoto; **NÃO copiar esse mecanismo** para o novo cliente Unreal. A atualização nova deve consumir somente manifestos de dados declarativos autenticados/assinados, nunca código executável recebido do site.
+- Na **cópia examinada**, `param_list.update_package=false` e `param_list.switch_list.update_assets=false`: portanto não alegar que o patch está ativado nesse snapshot. O funcionamento do site atualmente publicado na internet, sua hospedagem e endpoint HTTPS ativo **não foram validados**.
+- A nova arquitetura mantém exatamente essa divisão: **Site/API de atualização** primeiro; **LoginServer** somente após atualizar; **World/InstanceManager** após autorização. Adaptar JSON, HTTPS, integridade e publicação de patches ao sistema atual, sem reutilizar endereços antigos embutidos no Lua/PHP.
+- O repositório atual `liupohd/MistLand_Server` não precisa assumir o papel de CDN ou atualizador. A implementação será feita na camada do site e no cliente Unreal, quando o contrato de manifesto estiver definido.

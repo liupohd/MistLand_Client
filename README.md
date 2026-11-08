@@ -94,3 +94,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C33 — Primeira tela: verificador de atualizações
 [C33 — arquitetura do atualizador pré-login](docs/MISTLAND_C33_ATUALIZACAO_BOOT.md): decisão de fluxo corrigida a partir de `init_ctrl.lua`, `update.lua` e `init_download.lua` do cliente Unity. Antes do login: verificar versões, baixar/aplicar recursos com integridade e só avançar após concluir; o repositório atual ainda não tem serviço de patch nem integração. Checkpoint documental, sem alteração de runtime.
+
+## C34 — Origem de atualização no site original confirmada
+[C34 — complemento do checkpoint C33](docs/MISTLAND_C33_ATUALIZACAO_BOOT.md): o Lua legado consultava `/api/getserverand003.php` no site `www/api` e recebia informações de versão e downloads. `version.txt` referencia `list.zip`. A cópia do PHP tem atualizações desativadas e envia um Lua em base64; o novo cliente não deve executar scripts recebidos pela rede. Apenas documentação, sem runtime alterado.
