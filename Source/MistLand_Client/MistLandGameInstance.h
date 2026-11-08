@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
+class FJsonObject;
 class IHttpRequest;
 class STextBlock;
 class SEditableTextBox;
@@ -73,6 +74,13 @@ public:
     UFUNCTION(BlueprintPure, Category = "MistLand|Updates")
     FString GetUpdateStatusMessage() const { return UpdateStatusMessage; }
 
+    /** Web identity only; cannot grant access to a WorldServer. */
+    UFUNCTION(BlueprintPure, Category = "MistLand|Account")
+    bool HasWebAccountSession() const { return !WebSessionToken.IsEmpty(); }
+
+    UFUNCTION(BlueprintPure, Category = "MistLand|Account")
+    FString GetWebAccountName() const { return WebAccountName; }
+
 private:
     UPROPERTY(Transient)
     EMistLandBootPhase BootPhase = EMistLandBootPhase::Starting;
@@ -100,6 +108,12 @@ private:
     TSharedPtr<SEditableTextBox> RegisterPasswordConfirmInput;
     TSharedPtr<STextBlock> RegisterFeedback;
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> UpdateRequest;
+    TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> AccountRequest;
+
+    // Never serialized or printed. Token is valid only for web identity;
+    // the native LoginServer still needs an authenticated session handoff.
+    FString WebSessionToken;
+    FString WebAccountName;
 
     UPROPERTY(Transient)
     EMistLandUpdateStatus UpdateStatus = EMistLandUpdateStatus::NotStarted;
@@ -118,6 +132,10 @@ private:
     void SubmitLoginForm();
     void SubmitRegistrationForm();
     void ClearAccountInputs();
+    void SendAccountRequest(bool bRegistration, const TSharedRef<FJsonObject>& JsonBody);
+    void ProcessAccountResponse(bool bRegistration, bool bTransportOk,
+                                int32 HttpCode, const FString& JsonText);
+    void CancelAccountRequest();
     void HideFrontEnd();
     void BeginUpdateCheck();
     void CancelUpdateCheck();

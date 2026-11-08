@@ -157,6 +157,9 @@ void UMistLandGameInstance::OnStart()
 void UMistLandGameInstance::Shutdown()
 {
     CancelUpdateCheck();
+    CancelAccountRequest();
+    WebSessionToken.Empty();
+    WebAccountName.Empty();
     HideFrontEnd();
     SetBootPhase(EMistLandBootPhase::ShuttingDown);
 
@@ -431,6 +434,8 @@ void UMistLandGameInstance::ShowAccountFrontEnd()
 
 void UMistLandGameInstance::ClearAccountInputs()
 {
+    // Switching screens cancels an in-flight request and drops credentials.
+    CancelAccountRequest();
     if (LoginPasswordInput.IsValid())
     {
         LoginPasswordInput->SetText(FText::GetEmpty());
@@ -772,36 +777,35 @@ TSharedRef<SWidget> UMistLandGameInstance::BuildRegistrationPage()
 void UMistLandGameInstance::SubmitLoginForm()
 {
     if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
-        !LoginFeedback.IsValid() ||
-        !LoginAccountInput.IsValid() ||
-        !LoginPasswordInput.IsValid())
+        !LoginFeedback.IsValid() || !LoginAccountInput.IsValid() ||
+        !LoginPasswordInput.IsValid() || AccountRequest.IsValid())
     {
         return;
     }
 
-    const FString Account = LoginAccountInput->GetText().ToString().TrimStartAndEnd();
-    const bool bHasPassword = !LoginPasswordInput->GetText().IsEmpty();
-    if (Account.IsEmpty() || !bHasPassword)
+    const FString Identifier = LoginAccountInput->GetText().ToString().TrimStartAndEnd();
+    const FString Password = LoginPasswordInput->GetText().ToString();
+    if (Identifier.IsEmpty() || Password.IsEmpty())
     {
         LoginFeedback->SetText(FText::FromString(
             TEXT("Preencha o usuario e a senha.")));
         return;
     }
 
-    // This block implements the UI only. Do not send credentials to the
-    // unauthenticated C07 LoginServer or the legacy insecure PHP adapter.
-    LoginFeedback->SetText(FText::FromString(
-        TEXT("LoginServer ainda nao integrado. Nenhum dado foi enviado.")));
+    TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+    Body->SetStringField(TEXT("identifier"), Identifier);
+    Body->SetStringField(TEXT("password"), Password);
+    LoginFeedback->SetText(FText::FromString(TEXT("Conectando ao site MistLand...")));
+    SendAccountRequest(false, Body);
+    LoginPasswordInput->SetText(FText::GetEmpty());
 }
 
 void UMistLandGameInstance::SubmitRegistrationForm()
 {
     if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
-        !RegisterFeedback.IsValid() ||
-        !RegisterAccountInput.IsValid() ||
-        !RegisterEmailInput.IsValid() ||
-        !RegisterPasswordInput.IsValid() ||
-        !RegisterPasswordConfirmInput.IsValid())
+        !RegisterFeedback.IsValid() || !RegisterAccountInput.IsValid() ||
+        !RegisterEmailInput.IsValid() || !RegisterPasswordInput.IsValid() ||
+        !RegisterPasswordConfirmInput.IsValid() || AccountRequest.IsValid())
     {
         return;
     }
@@ -815,29 +819,245 @@ void UMistLandGameInstance::SubmitRegistrationForm()
     {
         RegisterFeedback->SetText(FText::FromString(
             TEXT("O usuario deve ter entre 3 e 24 caracteres.")));
+        return;
     }
-    else if (!Email.Contains(TEXT("@")) || !Email.Contains(TEXT(".")) ||
-             Email.Len() > 254)
+    for (const TCHAR Char : Account)
+    {
+        const bool bValid = (Char >= TEXT('a') && Char <= TEXT('z')) ||
+            (Char >= TEXT('A') && Char <= TEXT('Z')) ||
+            (Char >= TEXT('0') && Char <= TEXT('9')) || Char == TEXT('_');
+        if (!bValid)
+        {
+            RegisterFeedback->SetText(FText::FromString(
+                TEXT("Use letras, numeros e underline no usuario.")));
+            return;
+        }
+    }
+
+    if (!Email.Contains(TEXT("@")) || !Email.Contains(TEXT(".")) ||
+        Email.Len() > 254)
     {
         RegisterFeedback->SetText(FText::FromString(
             TEXT("Informe um endereco de e-mail valido.")));
+        return;
     }
-    else if (Password.Len() < 8)
+    if (Password.Len() < 8 || Password.Len() > 72)
     {
         RegisterFeedback->SetText(FText::FromString(
-            TEXT("A senha precisa de pelo menos 8 caracteres.")));
+            TEXT("A senha deve ter entre 8 e 72 caracteres.")));
+        return;
     }
-    else if (Password != Confirmation)
+    if (Password != Confirmation)
     {
         RegisterFeedback->SetText(FText::FromString(
             TEXT("As senhas nao coincidem.")));
+        return;
     }
-    else
+
+    TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+    Body->SetStringField(TEXT("username"), Account);
+    Body->SetStringField(TEXT("email"), Email);
+    Body->SetStringField(TEXT("password"), Password);
+    RegisterFeedback->SetText(FText::FromString(TEXT("Criando conta no site MistLand...")));
+    SendAccountRequest(true, Body);
+    RegisterPasswordInput->SetText(FText::GetEmpty());
+    RegisterPasswordConfirmInput->SetText(FText::GetEmpty());
+}
+
+void UMistLandGameInstance::CancelAccountRequest()
+{
+    if (AccountRequest.IsValid())
     {
-        // No account is created, no credential is transmitted or persisted.
-        RegisterFeedback->SetText(FText::FromString(
-            TEXT("Formulario preenchido. Cadastro aguardando servidor de contas.")));
+        AccountRequest->OnProcessRequestComplete().Unbind();
+        AccountRequest->CancelRequest();
+        AccountRequest.Reset();
     }
+}
+
+void UMistLandGameInstance::SendAccountRequest(
+    bool bRegistration, const TSharedRef<FJsonObject>& JsonBody)
+{
+    if (AccountRequest.IsValid() ||
+        UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        !GetWorld() ||
+        UGameplayStatics::GetCurrentLevelName(GetWorld(), true) != TEXT("Entry"))
+    {
+        return;
+    }
+
+    auto SetFeedback = [this, bRegistration](const FString& Message)
+    {
+        TSharedPtr<STextBlock> Feedback = bRegistration ? RegisterFeedback : LoginFeedback;
+        if (Feedback.IsValid())
+        {
+            Feedback->SetText(FText::FromString(Message));
+        }
+    };
+
+    FString ApiUrl;
+    if (GConfig)
+    {
+        GConfig->GetString(TEXT("MistLandAccounts"), TEXT("AccountApiUrl"),
+            ApiUrl, GGameIni);
+    }
+    ApiUrl.TrimStartAndEndInline();
+#if !UE_BUILD_SHIPPING
+    if (ApiUrl.IsEmpty())
+    {
+        ApiUrl = TEXT("http://127.0.0.1/api/mistland/account.php");
+        UE_LOG(LogTemp, Warning,
+            TEXT("MistLand Account: AccountApiUrl ausente em GGameIni; fallback localhost em desenvolvimento."));
+    }
+#endif
+    if (ApiUrl.IsEmpty() || !AllowedUpdateEndpoint(ApiUrl))
+    {
+        SetFeedback(TEXT("API de contas nao configurada ou HTTPS obrigatorio."));
+        return;
+    }
+
+    FString JsonText;
+    TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&JsonText);
+    if (!FJsonSerializer::Serialize(JsonBody, Writer))
+    {
+        SetFeedback(TEXT("Falha ao preparar formulario."));
+        return;
+    }
+
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request =
+        FHttpModule::Get().CreateRequest();
+    Request->SetURL(ApiUrl +
+        (ApiUrl.Contains(TEXT("?")) ? TEXT("&") : TEXT("?")) +
+        (bRegistration ? TEXT("action=register") : TEXT("action=login")));
+    Request->SetVerb(TEXT("POST"));
+    Request->SetHeader(TEXT("Content-Type"), TEXT("application/json; charset=utf-8"));
+    Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
+    Request->SetContentAsString(JsonText);
+    Request->SetTimeout(15.0f);
+
+    const TWeakObjectPtr<UMistLandGameInstance> WeakSelf(this);
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakSelf, bRegistration](FHttpRequestPtr Finished,
+                                  FHttpResponsePtr Response, bool bSucceeded)
+        {
+            UMistLandGameInstance* Instance = WeakSelf.Get();
+            if (!Instance ||
+                Instance->BootPhase == EMistLandBootPhase::ShuttingDown)
+            {
+                return;
+            }
+
+            const int32 Code = Response.IsValid() ?
+                Response->GetResponseCode() : 0;
+            const FString Data = Response.IsValid() &&
+                Response->GetContent().Num() <= 16384
+                ? Response->GetContentAsString() : FString();
+            Instance->AccountRequest.Reset();
+            Instance->ProcessAccountResponse(bRegistration, bSucceeded, Code, Data);
+        });
+
+    AccountRequest = Request;
+    if (!Request->ProcessRequest())
+    {
+        CancelAccountRequest();
+        SetFeedback(TEXT("Nao foi possivel conectar a API de contas."));
+    }
+}
+
+void UMistLandGameInstance::ProcessAccountResponse(
+    bool bRegistration, bool bTransportOk,
+    int32 HttpCode, const FString& JsonText)
+{
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        !GetWorld() ||
+        UGameplayStatics::GetCurrentLevelName(GetWorld(), true) != TEXT("Entry"))
+    {
+        return;
+    }
+
+    TSharedPtr<STextBlock> Feedback = bRegistration ? RegisterFeedback : LoginFeedback;
+    if (!Feedback.IsValid())
+    {
+        return;
+    }
+
+    if (!bTransportOk)
+    {
+        Feedback->SetText(FText::FromString(
+            TEXT("Falha de conexao com o site. Verifique Apache/MySQL.")));
+        return;
+    }
+
+    TSharedPtr<FJsonObject> Obj;
+    const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(JsonText);
+    if (!FJsonSerializer::Deserialize(Reader, Obj) || !Obj.IsValid())
+    {
+        Feedback->SetText(FText::FromString(
+            TEXT("Resposta invalida da API de contas.")));
+        return;
+    }
+
+    bool bOk = false;
+    FString Code;
+    if (!Obj->TryGetBoolField(TEXT("ok"), bOk) ||
+        !Obj->TryGetStringField(TEXT("code"), Code))
+    {
+        Feedback->SetText(FText::FromString(
+            TEXT("Resposta incompleta da API de contas.")));
+        return;
+    }
+
+    if (bRegistration && HttpCode == 201 && bOk && Code == TEXT("registered"))
+    {
+        Feedback->SetText(FText::FromString(
+            TEXT("Conta criada no banco! Volte para login para entrar.")));
+        return;
+    }
+
+    if (!bRegistration && HttpCode == 200 && bOk &&
+        Code == TEXT("authenticated"))
+    {
+        FString Username, Token, Scope;
+        int32 Lifetime = 0;
+        if (!Obj->TryGetStringField(TEXT("username"), Username) ||
+            !Obj->TryGetStringField(TEXT("session_token"), Token) ||
+            !Obj->TryGetStringField(TEXT("scope"), Scope) ||
+            !Obj->TryGetNumberField(TEXT("expires_in_seconds"), Lifetime) ||
+            Username.IsEmpty() || Token.Len() != 64 ||
+            Scope != TEXT("web-account") || Lifetime <= 0)
+        {
+            Feedback->SetText(FText::FromString(
+                TEXT("Resposta de autenticacao incompleta ou invalida.")));
+            return;
+        }
+        for (const TCHAR Char : Token)
+        {
+            if (!((Char >= TEXT('0') && Char <= TEXT('9')) ||
+                  (Char >= TEXT('a') && Char <= TEXT('f'))))
+            {
+                Feedback->SetText(FText::FromString(
+                    TEXT("Token de autenticacao invalido.")));
+                return;
+            }
+        }
+
+        WebSessionToken = Token;
+        WebAccountName = Username;
+        Feedback->SetText(FText::FromString(
+            FString::Printf(TEXT("Conta %s autenticada no site. Aguardando integracao com LoginServer."),
+                *WebAccountName)));
+        // Do not open MistLand_World: web tokens are not world permissions.
+        return;
+    }
+
+    FString Message = TEXT("Nao foi possivel concluir a solicitacao.");
+    if (HttpCode == 401) Message = TEXT("Usuario ou senha incorretos.");
+    else if (HttpCode == 409) Message = TEXT("Nao foi possivel cadastrar com esses dados.");
+    else if (HttpCode == 422) Message = TEXT("Verifique os campos do formulario.");
+    else if (HttpCode == 429) Message = TEXT("Muitas tentativas. Tente novamente em alguns minutos.");
+    else if (HttpCode == 503) Message = TEXT("Servidor de contas indisponivel. Verifique MySQL e configuracao.");
+    else if (HttpCode == 403) Message = TEXT("Conexao segura HTTPS necessaria.");
+    else if (HttpCode == 404) Message = TEXT("API de contas nao encontrada no site.");
+    Feedback->SetText(FText::FromString(Message));
 }
 
 void UMistLandGameInstance::HideFrontEnd()

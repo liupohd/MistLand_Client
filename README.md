@@ -112,3 +112,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C38 — Login e Cadastro separados, com base no cliente PC original
 [C38 — telas de conta](docs/MISTLAND_C38_LOGIN_REGISTRO.md): reimplementados login (usuario/senha) e cadastro (usuario/e-mail/senha/confirmar) na Unreal como paginas navegáveis, roxo/dourado; verificação web segue antes do login. Integração com autenticacao real ainda pendente, sem envio/cache de credenciais nem cadastro fictício.
+
+## C39 — Contas do site conectadas ao Login/Cadastro Unreal
+[C39 — formulários reais via PHP/MySQL](docs/MISTLAND_C39_ACCOUNT_HTTP.md): registro HTTP POST e autenticação web no site C03, tratamento de erros, sessão web somente em memória. Sem login fake nem acesso ao WorldServer antes de autenticação própria do LoginServer.
