@@ -70,3 +70,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C25 — Registro ativo do mundo Unreal
 [Contrato de heartbeat entre Unreal e InstanceManager](docs/MISTLAND_C25_INSTANCE_HEARTBEAT.md): GameMode dedicado registra READY ao iniciar, envia HEARTBEAT a cada 3s e tenta registrar novamente caso o canal local caia. Editor/PIE standalone ficam sem registro. Requer atualizar tambem o repo MistLand_Server, que expirara o READY apos 10s sem contato. O token continua apenas no handshake local; isto nao e autenticacao de usuarios.
+
+## C26 — Auditoria de gameplay do cliente original
+[C26 — matriz legado Unity x Unreal e ordem de porte](docs/MISTLAND_C26_AUDITORIA_GAMEPLAY_LEGADO.md): cenário/atores, combate, interação e loot, QingGong/montarias, missões, morte, inventário e HUD mapeados pelos fontes originais no Drive. Checkpoint exclusivamente documental: nenhuma mecânica, câmera, esquiva, backend ou asset alterado.
