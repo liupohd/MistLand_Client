@@ -97,3 +97,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C34 — Origem de atualização no site original confirmada
 [C34 — complemento do checkpoint C33](docs/MISTLAND_C33_ATUALIZACAO_BOOT.md): o Lua legado consultava `/api/getserverand003.php` no site `www/api` e recebia informações de versão e downloads. `version.txt` referencia `list.zip`. A cópia do PHP tem atualizações desativadas e envia um Lua em base64; o novo cliente não deve executar scripts recebidos pela rede. Apenas documentação, sem runtime alterado.
+
+## C35 — Primeira verificação real de atualizações via site
+[C35 — consulta HTTP e comparação de versões](docs/MISTLAND_C35_BOOT_API_UPDATES.md): cliente Unreal consulta manifesto da API no repositório `liupohd/htdocs` (site C02) ao abrir Entry, valida esquema/versões e distingue atualizado, atualização necessária e falha. Downloads e instalador ainda pendentes; evita sucesso falso e preserva botão local exclusivamente dev.

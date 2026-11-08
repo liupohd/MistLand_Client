@@ -2,6 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
+class IHttpRequest;
+class STextBlock;
 class SWidget;
 class UGameViewportClient;
 
@@ -15,6 +17,16 @@ enum class EMistLandBootPhase : uint8
     LoadingMap UMETA(DisplayName = "Loading Map"),
     MapLoaded UMETA(DisplayName = "Map Loaded"),
     ShuttingDown UMETA(DisplayName = "Shutting Down")
+};
+
+UENUM(BlueprintType)
+enum class EMistLandUpdateStatus : uint8
+{
+    NotStarted,
+    Checking,
+    UpToDate,
+    UpdateRequired,
+    Failed
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
@@ -54,6 +66,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "MistLand|Boot")
     bool IsMapLoaded() const { return BootPhase == EMistLandBootPhase::MapLoaded; }
 
+    UFUNCTION(BlueprintPure, Category = "MistLand|Updates")
+    EMistLandUpdateStatus GetUpdateStatus() const { return UpdateStatus; }
+
+    UFUNCTION(BlueprintPure, Category = "MistLand|Updates")
+    FString GetUpdateStatusMessage() const { return UpdateStatusMessage; }
+
 private:
     UPROPERTY(Transient)
     EMistLandBootPhase BootPhase = EMistLandBootPhase::Starting;
@@ -70,10 +88,22 @@ private:
     // Slate UI lives only in the local client and is cleaned up on travel.
     TSharedPtr<SWidget> FrontEndWidget;
     TWeakObjectPtr<UGameViewportClient> FrontEndViewport;
+    TSharedPtr<STextBlock> UpdateStatusWidget;
+    TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> UpdateRequest;
+
+    UPROPERTY(Transient)
+    EMistLandUpdateStatus UpdateStatus = EMistLandUpdateStatus::NotStarted;
+
+    UPROPERTY(Transient)
+    FString UpdateStatusMessage = TEXT("Aguardando verificacao de atualizacoes.");
 
     void RefreshFrontEndForWorld(UWorld* World);
     void ShowFrontEnd();
     void HideFrontEnd();
+    void BeginUpdateCheck();
+    void CancelUpdateCheck();
+    void ProcessUpdateResponse(bool bNetworkOk, int32 StatusCode, const FString& Json);
+    void SetUpdateStatus(EMistLandUpdateStatus NewStatus, const FString& Message);
 #if !UE_BUILD_SHIPPING
     void EnterWorldForDevelopment();
 #endif

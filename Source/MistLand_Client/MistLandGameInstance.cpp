@@ -2,6 +2,12 @@
 
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
+#include "HttpModule.h"
+#include "Interfaces/IHttpRequest.h"
+#include "Interfaces/IHttpResponse.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonSerializer.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Kismet/GameplayStatics.h"
 #include "UObject/UObjectGlobals.h"
 #include "MoviePlayer.h"
@@ -11,6 +17,81 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
+
+namespace
+{
+bool ParseClientVersion(const FString& Version, TArray<int32>& Segments)
+{
+    TArray<FString> Parts;
+    Version.ParseIntoArray(Parts, TEXT("."), false);
+    if (Parts.Num() < 2 || Parts.Num() > 4)
+    {
+        return false;
+    }
+
+    for (const FString& Part : Parts)
+    {
+        if (Part.IsEmpty() || Part.Len() > 6)
+        {
+            return false;
+        }
+
+        for (const TCHAR Ch : Part)
+        {
+            if (Ch < TEXT('0') || Ch > TEXT('9'))
+            {
+                return false;
+            }
+        }
+
+        Segments.Add(FCString::Atoi(*Part));
+    }
+    return true;
+}
+
+int32 CompareClientVersions(const TArray<int32>& Left, const TArray<int32>& Right)
+{
+    for (int32 Index = 0; Index < 4; ++Index)
+    {
+        const int32 A = Left.IsValidIndex(Index) ? Left[Index] : 0;
+        const int32 B = Right.IsValidIndex(Index) ? Right[Index] : 0;
+        if (A < B) return -1;
+        if (A > B) return 1;
+    }
+    return 0;
+}
+
+FString GetMistLandPlatform()
+{
+#if PLATFORM_WINDOWS
+    return TEXT("windows");
+#elif PLATFORM_ANDROID
+    return TEXT("android");
+#elif PLATFORM_IOS
+    return TEXT("ios");
+#else
+    return FString();
+#endif
+}
+
+bool AllowedUpdateEndpoint(const FString& Url)
+{
+    if (Url.StartsWith(TEXT("https://"), ESearchCase::IgnoreCase))
+    {
+        return true;
+    }
+
+#if !UE_BUILD_SHIPPING
+    // XAMPP local development only; no remote plaintext HTTP endpoints.
+    return Url.StartsWith(TEXT("http://127.0.0.1/"), ESearchCase::IgnoreCase) ||
+        Url.StartsWith(TEXT("http://127.0.0.1:"), ESearchCase::IgnoreCase) ||
+        Url.StartsWith(TEXT("http://localhost/"), ESearchCase::IgnoreCase) ||
+        Url.StartsWith(TEXT("http://localhost:"), ESearchCase::IgnoreCase);
+#else
+    return false;
+#endif
+}
+}
 
 void UMistLandGameInstance::Init()
 {
@@ -44,6 +125,7 @@ void UMistLandGameInstance::OnStart()
 
 void UMistLandGameInstance::Shutdown()
 {
+    CancelUpdateCheck();
     HideFrontEnd();
     SetBootPhase(EMistLandBootPhase::ShuttingDown);
 
@@ -231,9 +313,52 @@ void UMistLandGameInstance::ShowFrontEnd()
     .Padding(0.0f, 0.0f, 0.0f, 28.0f)
     [
         SNew(STextBlock)
-        .Text(FText::FromString(TEXT("O MUNDO AGUARDA")))
+        .Text(FText::FromString(TEXT("ATUALIZACAO DO JOGO")))
         .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 17))
         .ColorAndOpacity(FSlateColor(FLinearColor(0.84f, 0.80f, 0.90f, 1.0f)))
+    ];
+
+    Panel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 18.0f)
+    [
+        SNew(SThrobber)
+        .Visibility_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
+        {
+            const UMistLandGameInstance* Instance = WeakSelf.Get();
+            return Instance && Instance->UpdateStatus == EMistLandUpdateStatus::Checking
+                ? EVisibility::Visible : EVisibility::Collapsed;
+        })
+    ];
+
+    Panel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 20.0f)
+    [
+        SAssignNew(UpdateStatusWidget, STextBlock)
+        .Text(FText::FromString(UpdateStatusMessage))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 15))
+        .ColorAndOpacity(FSlateColor(FLinearColor(0.91f, 0.87f, 0.95f, 1.0f)))
+    ];
+
+    Panel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 20.0f)
+    [
+        SNew(SButton)
+        .Text(FText::FromString(TEXT("TENTAR VERIFICAR NOVAMENTE")))
+        .ContentPadding(FMargin(20.0f, 9.0f))
+        .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
+        {
+            if (UMistLandGameInstance* Instance = WeakSelf.Get())
+            {
+                Instance->BeginUpdateCheck();
+            }
+            return FReply::Handled();
+        })
     ];
 
     Panel->AddSlot()
@@ -292,6 +417,7 @@ void UMistLandGameInstance::ShowFrontEnd()
     FrontEndViewport = Viewport;
     Viewport->AddViewportWidgetContent(Screen, 200);
     UE_LOG(LogTemp, Display, TEXT("MistLand Boot: frontend ativo no mapa Entry."));
+    BeginUpdateCheck();
 }
 
 void UMistLandGameInstance::HideFrontEnd()
@@ -308,6 +434,7 @@ void UMistLandGameInstance::HideFrontEnd()
 
     FrontEndWidget.Reset();
     FrontEndViewport.Reset();
+    UpdateStatusWidget.Reset();
 }
 
 #if !UE_BUILD_SHIPPING
@@ -329,3 +456,214 @@ void UMistLandGameInstance::EnterWorldForDevelopment()
     UGameplayStatics::OpenLevel(World, FName(TEXT("MistLand_World")), true);
 }
 #endif
+
+
+void UMistLandGameInstance::SetUpdateStatus(
+    EMistLandUpdateStatus NewStatus, const FString& Message)
+{
+    UpdateStatus = NewStatus;
+    UpdateStatusMessage = Message;
+    if (UpdateStatusWidget.IsValid())
+    {
+        UpdateStatusWidget->SetText(FText::FromString(UpdateStatusMessage));
+    }
+    UE_LOG(LogTemp, Display, TEXT("MistLand Update: %s"), *Message);
+}
+
+void UMistLandGameInstance::CancelUpdateCheck()
+{
+    if (UpdateRequest.IsValid())
+    {
+        UpdateRequest->OnProcessRequestComplete().Unbind();
+        UpdateRequest->CancelRequest();
+        UpdateRequest.Reset();
+    }
+}
+
+void UMistLandGameInstance::BeginUpdateCheck()
+{
+    if (IsRunningDedicatedServer() ||
+        !GetWorld() ||
+        UGameplayStatics::GetCurrentLevelName(GetWorld(), true) != TEXT("Entry"))
+    {
+        return;
+    }
+
+    CancelUpdateCheck();
+
+    FString ManifestUrl;
+    if (!GConfig ||
+        !GConfig->GetString(TEXT("MistLandUpdates"), TEXT("ManifestUrl"),
+            ManifestUrl, GGameIni) ||
+        ManifestUrl.IsEmpty())
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Falha: URL de atualizacoes nao configurada."));
+        return;
+    }
+
+    if (!AllowedUpdateEndpoint(ManifestUrl))
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Falha: a API deve usar HTTPS (HTTP so no localhost de desenvolvimento)."));
+        return;
+    }
+
+    const FString Platform = GetMistLandPlatform();
+    if (Platform.IsEmpty())
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Falha: plataforma nao suportada no manifesto."));
+        return;
+    }
+
+    FString LocalClientVersion;
+    FString LocalContentVersion;
+    if (!GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"),
+            TEXT("ProjectVersion"), LocalClientVersion, GGameIni) ||
+        !GConfig->GetString(TEXT("MistLandUpdates"),
+            TEXT("BundledContentVersion"), LocalContentVersion, GGameIni))
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Falha: versao local nao configurada."));
+        return;
+    }
+
+    TArray<int32> LocalSegments;
+    if (!ParseClientVersion(LocalClientVersion, LocalSegments) ||
+        LocalContentVersion.IsEmpty())
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Falha: versao local invalida."));
+        return;
+    }
+
+    SetUpdateStatus(EMistLandUpdateStatus::Checking,
+        TEXT("Consultando versoes no site MistLand..."));
+
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request =
+        FHttpModule::Get().CreateRequest();
+    Request->SetURL(ManifestUrl +
+        (ManifestUrl.Contains(TEXT("?")) ? TEXT("&") : TEXT("?")) +
+        TEXT("platform=") + Platform);
+    Request->SetVerb(TEXT("GET"));
+    Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
+    Request->SetTimeout(15.0f);
+
+    const TWeakObjectPtr<UMistLandGameInstance> WeakSelf(this);
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakSelf](FHttpRequestPtr CompletedRequest,
+                   FHttpResponsePtr Response, bool bSucceeded)
+        {
+            UMistLandGameInstance* Instance = WeakSelf.Get();
+            if (!Instance ||
+                Instance->BootPhase == EMistLandBootPhase::ShuttingDown)
+            {
+                return;
+            }
+
+            const int32 Code = Response.IsValid() ?
+                Response->GetResponseCode() : 0;
+            const FString Body = Response.IsValid() &&
+                Response->GetContent().Num() <= 65536
+                ? Response->GetContentAsString() : FString();
+            Instance->UpdateRequest.Reset();
+            Instance->ProcessUpdateResponse(bSucceeded, Code, Body);
+        });
+
+    UpdateRequest = Request;
+    if (!Request->ProcessRequest())
+    {
+        CancelUpdateCheck();
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Nao foi possivel iniciar a consulta ao site. Tente novamente."));
+    }
+}
+
+void UMistLandGameInstance::ProcessUpdateResponse(
+    bool bNetworkOk, int32 StatusCode, const FString& Json)
+{
+    if (!bNetworkOk || StatusCode != 200 || Json.IsEmpty())
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            FString::Printf(TEXT("Falha na API de atualizacoes (HTTP %d)."), StatusCode));
+        return;
+    }
+
+    TSharedPtr<FJsonObject> Manifest;
+    const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Json);
+    if (!FJsonSerializer::Deserialize(Reader, Manifest) || !Manifest.IsValid())
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Falha: resposta JSON invalida do site."));
+        return;
+    }
+
+    int32 Schema = 0;
+    FString Service, Channel, Platform;
+    FString Latest, Minimum, RemoteContent;
+    const TArray<TSharedPtr<FJsonValue>>* Files = nullptr;
+    if (!Manifest->TryGetNumberField(TEXT("schema"), Schema) ||
+        Schema != 1 ||
+        !Manifest->TryGetStringField(TEXT("service"), Service) ||
+        Service != TEXT("mistland-updates") ||
+        !Manifest->TryGetStringField(TEXT("channel"), Channel) ||
+        !Manifest->TryGetStringField(TEXT("platform"), Platform) ||
+        Platform != GetMistLandPlatform() ||
+        !Manifest->TryGetStringField(TEXT("latest_client_version"), Latest) ||
+        !Manifest->TryGetStringField(TEXT("minimum_client_version"), Minimum) ||
+        !Manifest->TryGetStringField(TEXT("content_version"), RemoteContent) ||
+        !Manifest->TryGetArrayField(TEXT("files"), Files) || !Files ||
+        Channel.IsEmpty() || RemoteContent.IsEmpty())
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Falha: manifesto de atualizacoes incompleto ou incompativel."));
+        return;
+    }
+
+#if UE_BUILD_SHIPPING
+    if (Channel != TEXT("production") && Channel != TEXT("stable"))
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Falha: canal de atualizacao nao permitido na versao de producao."));
+        return;
+    }
+#endif
+
+    FString LocalClient, LocalContent;
+    GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"),
+        TEXT("ProjectVersion"), LocalClient, GGameIni);
+    GConfig->GetString(TEXT("MistLandUpdates"),
+        TEXT("BundledContentVersion"), LocalContent, GGameIni);
+
+    TArray<int32> Installed, LatestParts, MinimumParts;
+    if (!ParseClientVersion(LocalClient, Installed) ||
+        !ParseClientVersion(Latest, LatestParts) ||
+        !ParseClientVersion(Minimum, MinimumParts) ||
+        CompareClientVersions(MinimumParts, LatestParts) > 0)
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::Failed,
+            TEXT("Falha: versoes invalidas publicadas pelo site."));
+        return;
+    }
+
+    if (CompareClientVersions(Installed, MinimumParts) < 0 ||
+        CompareClientVersions(Installed, LatestParts) < 0)
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::UpdateRequired,
+            FString::Printf(TEXT("Versao nova detectada: %s. Atualizacao do aplicativo pendente."),
+                *Latest));
+        return;
+    }
+
+    if (LocalContent != RemoteContent || Files->Num() > 0)
+    {
+        SetUpdateStatus(EMistLandUpdateStatus::UpdateRequired,
+            TEXT("Atualizacao de recursos necessaria. Instalacao de pacotes ainda nao integrada."));
+        return;
+    }
+
+    SetUpdateStatus(EMistLandUpdateStatus::UpToDate,
+        FString::Printf(TEXT("Cliente %s e recursos %s atualizados. Login sera a proxima etapa."),
+            *LocalClient, *LocalContent));
+}
