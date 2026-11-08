@@ -91,3 +91,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C32 — Frontend de entrada do MMORPG
 [C32 — Boot com tela inicial Entry](docs/MISTLAND_C32_FRONTEND_NATIVO.md): cliente e editor passam a iniciar no mapa Entry do Engine com tela Slate roxa/dourada e um botão de entrada local somente para desenvolvimento; o mundo e o Dedicated Server continuam em MistLand_World. Login real ainda não conectado; sem senha, usuário ou bypass de autenticação em Shipping.
+
+## C33 — Primeira tela: verificador de atualizações
+[C33 — arquitetura do atualizador pré-login](docs/MISTLAND_C33_ATUALIZACAO_BOOT.md): decisão de fluxo corrigida a partir de `init_ctrl.lua`, `update.lua` e `init_download.lua` do cliente Unity. Antes do login: verificar versões, baixar/aplicar recursos com integridade e só avançar após concluir; o repositório atual ainda não tem serviço de patch nem integração. Checkpoint documental, sem alteração de runtime.
