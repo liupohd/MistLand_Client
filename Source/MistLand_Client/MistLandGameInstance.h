@@ -116,6 +116,8 @@ private:
     // the native LoginServer still needs an authenticated session handoff.
     FString WebSessionToken;
     FString WebAccountName;
+    // Enabled by default on Windows; user can uncheck it in Login.
+    bool bRememberAccount = !!PLATFORM_WINDOWS;
 
     UPROPERTY(Transient)
     EMistLandUpdateStatus UpdateStatus = EMistLandUpdateStatus::NotStarted;
@@ -127,6 +129,9 @@ private:
     void ShowFrontEnd();
     void ShowAccountFrontEnd();
     void ShowLoginPage();
+    void LogoutWebAccount();
+    void TryAutoLogin();
+    FString GetAccountApiUrl() const;
 #if !UE_BUILD_SHIPPING
     void ShowCharacterSelectionPreview();
 #endif
@@ -137,9 +142,12 @@ private:
     void SubmitLoginForm();
     void SubmitRegistrationForm();
     void ClearAccountInputs();
-    void SendAccountRequest(bool bRegistration, const TSharedRef<FJsonObject>& JsonBody);
+    void SendAccountRequest(bool bRegistration,
+                            const TSharedRef<FJsonObject>& JsonBody,
+                            bool bRefresh = false);
     void ProcessAccountResponse(bool bRegistration, bool bTransportOk,
-                                int32 HttpCode, const FString& JsonText);
+                                int32 HttpCode, const FString& JsonText,
+                                bool bRefresh = false);
     void CancelAccountRequest();
     void HideFrontEnd();
     void BeginUpdateCheck();

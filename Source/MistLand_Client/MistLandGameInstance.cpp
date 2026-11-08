@@ -1,4 +1,5 @@
 #include "MistLandGameInstance.h"
+#include "MistLandRememberMe.h"
 #include "SMistLandCharacterFrontEnd.h"
 
 #include "Engine/World.h"
@@ -15,6 +16,7 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SThrobber.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -429,8 +431,9 @@ void UMistLandGameInstance::ShowFrontEnd()
 
 void UMistLandGameInstance::ShowAccountFrontEnd()
 {
-    // Only the website's validated UpToDate result may reveal account screens.
+    // Never restore a credential before the patch/manifest check succeeds.
     ShowLoginPage();
+    TryAutoLogin();
 }
 
 void UMistLandGameInstance::ClearAccountInputs()
@@ -521,7 +524,7 @@ void UMistLandGameInstance::ShowCharacterSelectionPreview()
         SNew(SMistLandCharacterFrontEnd)
         .AccountName(WebAccountName)
         .OnReturnToLogin(FSimpleDelegate::CreateUObject(
-            this, &UMistLandGameInstance::ShowLoginPage));
+            this, &UMistLandGameInstance::LogoutWebAccount));
 
     CharacterFrontEnd = Screen;
     ReplaceFrontEndScreen(Screen);
@@ -608,6 +611,25 @@ TSharedRef<SWidget> UMistLandGameInstance::BuildLoginPage()
                         .HintText(FText::FromString(TEXT("Digite sua senha")))
                         .IsPassword(true)
                         .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 15))
+                    ]
+                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)
+                    .Padding(0.0f, 0.0f, 0.0f, 15.0f)
+                    [
+                        SNew(SCheckBox)
+                        .IsEnabled(!!PLATFORM_WINDOWS)
+                        .IsChecked_Lambda([this]()
+                        {
+                            return bRememberAccount ?
+                                ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+                        })
+                        .OnCheckStateChanged_Lambda([this](ECheckBoxState State)
+                        {
+                            bRememberAccount = State == ECheckBoxState::Checked;
+                        })
+                        [
+                            SNew(STextBlock)
+                            .Text(FText::FromString(TEXT("Manter conectado neste PC (30 dias)")))
+                        ]
                     ]
                     + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Fill)
                     .Padding(0.0f, 0.0f, 0.0f, 12.0f)
@@ -832,6 +854,7 @@ void UMistLandGameInstance::SubmitLoginForm()
     TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
     Body->SetStringField(TEXT("identifier"), Identifier);
     Body->SetStringField(TEXT("password"), Password);
+    Body->SetBoolField(TEXT("remember"), bRememberAccount);
     LoginFeedback->SetText(FText::FromString(TEXT("Conectando ao site MistLand...")));
     SendAccountRequest(false, Body);
     LoginPasswordInput->SetText(FText::GetEmpty());
@@ -901,6 +924,88 @@ void UMistLandGameInstance::SubmitRegistrationForm()
     RegisterPasswordConfirmInput->SetText(FText::GetEmpty());
 }
 
+FString UMistLandGameInstance::GetAccountApiUrl() const
+{
+    FString ApiUrl;
+    if (GConfig)
+    {
+        GConfig->GetString(TEXT("MistLandAccounts"), TEXT("AccountApiUrl"),
+            ApiUrl, GGameIni);
+    }
+    ApiUrl.TrimStartAndEndInline();
+#if !UE_BUILD_SHIPPING
+    if (ApiUrl.IsEmpty())
+    {
+        ApiUrl = TEXT("http://127.0.0.1/api/mistland/account.php");
+    }
+#endif
+    return ApiUrl;
+}
+
+void UMistLandGameInstance::TryAutoLogin()
+{
+#if PLATFORM_WINDOWS
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        IsRunningDedicatedServer() || AccountRequest.IsValid() ||
+        !LoginFeedback.IsValid())
+    {
+        return;
+    }
+
+    const FString Url = GetAccountApiUrl();
+    if (!AllowedUpdateEndpoint(Url))
+    {
+        return;
+    }
+
+    const FString Refresh = MistLandRememberMe::Load(Url);
+    if (Refresh.IsEmpty())
+    {
+        return;
+    }
+
+    TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+    Body->SetStringField(TEXT("refresh_token"), Refresh);
+    LoginFeedback->SetText(FText::FromString(
+        TEXT("Restaurando sua sessao automaticamente...")));
+    SendAccountRequest(false, Body, true);
+#endif
+}
+
+void UMistLandGameInstance::LogoutWebAccount()
+{
+    const FString Url = GetAccountApiUrl();
+    const FString Refresh = MistLandRememberMe::Load(Url);
+    MistLandRememberMe::Forget(Url);
+    WebSessionToken.Empty();
+    WebAccountName.Empty();
+    ShowLoginPage();
+
+    // Revoke the remote refresh credential as well, when online. This is a
+    // best-effort POST, not a blocker for clearing local login state.
+    if (Refresh.IsEmpty() || !AllowedUpdateEndpoint(Url))
+    {
+        return;
+    }
+    TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+    Body->SetStringField(TEXT("refresh_token"), Refresh);
+    FString Json;
+    TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Json);
+    if (!FJsonSerializer::Serialize(Body, Writer))
+    {
+        return;
+    }
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request =
+        FHttpModule::Get().CreateRequest();
+    Request->SetURL(Url + (Url.Contains(TEXT("?")) ?
+        TEXT("&") : TEXT("?")) + TEXT("action=logout"));
+    Request->SetVerb(TEXT("POST"));
+    Request->SetHeader(TEXT("Content-Type"), TEXT("application/json"));
+    Request->SetContentAsString(Json);
+    Request->SetTimeout(8.0f);
+    Request->ProcessRequest();
+}
+
 void UMistLandGameInstance::CancelAccountRequest()
 {
     if (AccountRequest.IsValid())
@@ -912,7 +1017,8 @@ void UMistLandGameInstance::CancelAccountRequest()
 }
 
 void UMistLandGameInstance::SendAccountRequest(
-    bool bRegistration, const TSharedRef<FJsonObject>& JsonBody)
+    bool bRegistration, const TSharedRef<FJsonObject>& JsonBody,
+    bool bRefresh)
 {
     if (AccountRequest.IsValid() ||
         UpdateStatus != EMistLandUpdateStatus::UpToDate ||
@@ -931,21 +1037,7 @@ void UMistLandGameInstance::SendAccountRequest(
         }
     };
 
-    FString ApiUrl;
-    if (GConfig)
-    {
-        GConfig->GetString(TEXT("MistLandAccounts"), TEXT("AccountApiUrl"),
-            ApiUrl, GGameIni);
-    }
-    ApiUrl.TrimStartAndEndInline();
-#if !UE_BUILD_SHIPPING
-    if (ApiUrl.IsEmpty())
-    {
-        ApiUrl = TEXT("http://127.0.0.1/api/mistland/account.php");
-        UE_LOG(LogTemp, Warning,
-            TEXT("MistLand Account: AccountApiUrl ausente em GGameIni; fallback localhost em desenvolvimento."));
-    }
-#endif
+    const FString ApiUrl = GetAccountApiUrl();
     if (ApiUrl.IsEmpty() || !AllowedUpdateEndpoint(ApiUrl))
     {
         SetFeedback(TEXT("API de contas nao configurada ou HTTPS obrigatorio."));
@@ -964,7 +1056,8 @@ void UMistLandGameInstance::SendAccountRequest(
         FHttpModule::Get().CreateRequest();
     Request->SetURL(ApiUrl +
         (ApiUrl.Contains(TEXT("?")) ? TEXT("&") : TEXT("?")) +
-        (bRegistration ? TEXT("action=register") : TEXT("action=login")));
+        (bRefresh ? TEXT("action=refresh") :
+            (bRegistration ? TEXT("action=register") : TEXT("action=login"))));
     Request->SetVerb(TEXT("POST"));
     Request->SetHeader(TEXT("Content-Type"), TEXT("application/json; charset=utf-8"));
     Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
@@ -973,7 +1066,7 @@ void UMistLandGameInstance::SendAccountRequest(
 
     const TWeakObjectPtr<UMistLandGameInstance> WeakSelf(this);
     Request->OnProcessRequestComplete().BindLambda(
-        [WeakSelf, bRegistration](FHttpRequestPtr Finished,
+        [WeakSelf, bRegistration, bRefresh](FHttpRequestPtr Finished,
                                   FHttpResponsePtr Response, bool bSucceeded)
         {
             UMistLandGameInstance* Instance = WeakSelf.Get();
@@ -989,7 +1082,7 @@ void UMistLandGameInstance::SendAccountRequest(
                 Response->GetContent().Num() <= 16384
                 ? Response->GetContentAsString() : FString();
             Instance->AccountRequest.Reset();
-            Instance->ProcessAccountResponse(bRegistration, bSucceeded, Code, Data);
+            Instance->ProcessAccountResponse(bRegistration, bSucceeded, Code, Data, bRefresh);
         });
 
     AccountRequest = Request;
@@ -1002,7 +1095,7 @@ void UMistLandGameInstance::SendAccountRequest(
 
 void UMistLandGameInstance::ProcessAccountResponse(
     bool bRegistration, bool bTransportOk,
-    int32 HttpCode, const FString& JsonText)
+    int32 HttpCode, const FString& JsonText, bool bRefresh)
 {
     if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
         !GetWorld() ||
@@ -1066,27 +1159,73 @@ void UMistLandGameInstance::ProcessAccountResponse(
                 TEXT("Resposta de autenticacao incompleta ou invalida.")));
             return;
         }
-        for (const TCHAR Char : Token)
+
+        auto IsHexToken = [](const FString& Value) -> bool
         {
-            if (!((Char >= TEXT('0') && Char <= TEXT('9')) ||
-                  (Char >= TEXT('a') && Char <= TEXT('f'))))
+            if (Value.Len() != 64) return false;
+            for (const TCHAR Ch : Value)
+            {
+                if (!((Ch >= TEXT('0') && Ch <= TEXT('9')) ||
+                      (Ch >= TEXT('a') && Ch <= TEXT('f')))) return false;
+            }
+            return true;
+        };
+        if (!IsHexToken(Token))
+        {
+            Feedback->SetText(FText::FromString(
+                TEXT("Token de autenticacao invalido.")));
+            return;
+        }
+
+        const bool bPersist = bRefresh || bRememberAccount;
+        FString NewRefresh;
+        if (bPersist)
+        {
+            int32 RefreshLifetime = 0;
+            if (!Obj->TryGetStringField(TEXT("refresh_token"), NewRefresh) ||
+                !Obj->TryGetNumberField(TEXT("refresh_expires_in_seconds"),
+                    RefreshLifetime) ||
+                !IsHexToken(NewRefresh) || RefreshLifetime <= 0)
             {
                 Feedback->SetText(FText::FromString(
-                    TEXT("Token de autenticacao invalido.")));
+                    TEXT("API de contas nao forneceu credencial de renovacao valida.")));
                 return;
             }
+        }
+
+        // The password is already cleared. Remember-me uses the Windows
+        // Credential Manager, never a plaintext file or a saved password.
+        const FString Url = GetAccountApiUrl();
+        bool bRememberSaved = true;
+        if (bPersist)
+        {
+            bRememberSaved = MistLandRememberMe::Save(Url, NewRefresh);
+        }
+        else
+        {
+            MistLandRememberMe::Forget(Url);
         }
 
         WebSessionToken = Token;
         WebAccountName = Username;
         Feedback->SetText(FText::FromString(
-            FString::Printf(TEXT("Conta %s autenticada no site. Aguardando integracao com LoginServer."),
-                *WebAccountName)));
-        // This is only UI design preview. World and character requests
-        // remain denied until the LoginServer validates the web session.
+            bRememberSaved
+                ? FString::Printf(TEXT("Conta %s autenticada no site."), *Username)
+                : FString::Printf(TEXT("Conta %s autenticada. Nao foi possivel salvar login automatico."), *Username)));
+
+        // Neither a web session nor a refresh token admits a character to
+        // the world. The LoginServer authorization step remains mandatory.
 #if !UE_BUILD_SHIPPING
         ShowCharacterSelectionPreview();
 #endif
+        return;
+    }
+
+    if (bRefresh && HttpCode == 401 && Code == TEXT("invalid_refresh"))
+    {
+        MistLandRememberMe::Forget(GetAccountApiUrl());
+        Feedback->SetText(FText::FromString(
+            TEXT("A sessao salva expirou. Entre com sua senha uma vez para renovar.")));
         return;
     }
 

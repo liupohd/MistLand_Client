@@ -121,3 +121,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C41 — Selecao 4 livres + 3 VIP e criacao orientada pelas referencias
 [C41 — frontend Slate real](docs/MISTLAND_C41_TELAS_PERSONAGENS.md): duas telas com 7 slots, categorias e controles de personalizacao; após login web local no desenvolvimento exibe preview da selecao sem fingir personagens/privilegios ou entrada no mundo. Cena 3D e backend autoritativo ainda pendentes.
+
+## C42 — Login automático protegido no Windows
+[C42 — sessão renovável após o loading](docs/MISTLAND_C42_AUTOLOGIN_WINDOWS.md): suporte ao site C05 (30 dias e rotation), armazenamento no Windows Credential Manager, checkbox Manter conectado, recuperar sessão após verificar atualização, trocar conta/logout. Inclui correção C41 fatal C1083. LoginServer/gameplay sem alteração.
