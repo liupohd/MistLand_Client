@@ -7,6 +7,52 @@
 #include "Misc/Parse.h"
 #include "SocketSubsystem.h"
 #include "Sockets.h"
+#include "TimerManager.h"
+
+namespace
+{
+constexpr int32 InstanceManagerPort = 42030;
+constexpr float InstanceHeartbeatIntervalSeconds = 3.0f;
+
+bool ValidInstanceId(const FString& Value)
+{
+    if (Value.IsEmpty() || Value.Len() > 32)
+    {
+        return false;
+    }
+    for (int32 Index = 0; Index < Value.Len(); ++Index)
+    {
+        const TCHAR C = Value[Index];
+        if (!((C >= TEXT('A') && C <= TEXT('Z')) ||
+              (C >= TEXT('a') && C <= TEXT('z')) ||
+              (C >= TEXT('0') && C <= TEXT('9')) ||
+              C == TEXT('-') || C == TEXT('_')))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool ValidLaunchToken(const FString& Value)
+{
+    if (Value.Len() != 32)
+    {
+        return false;
+    }
+    for (int32 Index = 0; Index < Value.Len(); ++Index)
+    {
+        const TCHAR C = Value[Index];
+        if (!((C >= TEXT('a') && C <= TEXT('f')) ||
+              (C >= TEXT('A') && C <= TEXT('F')) ||
+              (C >= TEXT('0') && C <= TEXT('9'))))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+}
 
 AMistLandWorldGameMode::AMistLandWorldGameMode()
 {
@@ -18,66 +64,86 @@ void AMistLandWorldGameMode::StartPlay()
 {
     Super::StartPlay();
 
-    if (GetNetMode() == NM_DedicatedServer)
+    if (GetNetMode() != NM_DedicatedServer)
     {
-        ReportWorldStarted();
+        // Standalone/PIE without a dedicated server is never registered.
+        return;
     }
-}
 
-void AMistLandWorldGameMode::ReportWorldStarted()
-{
-    FString InstanceId;
-    FString InstanceToken;
-    int32 Port = 0;
-
-    if (!FParse::Value(FCommandLine::Get(), TEXT("-InstanceId="), InstanceId) ||
-        !FParse::Value(FCommandLine::Get(), TEXT("-InstanceToken="), InstanceToken) ||
-        !FParse::Value(FCommandLine::Get(), TEXT("-port="), Port))
+    if (!ReadInstanceLaunchParameters())
     {
         UE_LOG(LogTemp, Warning,
-            TEXT("MistLand GameWorld iniciado sem identificacao do InstanceManager."));
+            TEXT("MistLand: instancia Unreal sem argumentos validos do InstanceManager."));
         return;
     }
 
-    if (InstanceId.IsEmpty() || InstanceId.Len() > 32 ||
-        InstanceToken.Len() != 32 || Port < 1 || Port > 65535)
+    // First READY follows StartPlay. Retries + HEARTBEAT use this same
+    // game-thread timer, with no extra thread, service or duplicated socket.
+    MaintainWorldRegistration();
+    GetWorldTimerManager().SetTimer(
+        InstanceHeartbeatTimer, this,
+        &AMistLandWorldGameMode::MaintainWorldRegistration,
+        InstanceHeartbeatIntervalSeconds, true);
+}
+
+void AMistLandWorldGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    GetWorldTimerManager().ClearTimer(InstanceHeartbeatTimer);
+    Super::EndPlay(EndPlayReason);
+}
+
+bool AMistLandWorldGameMode::ReadInstanceLaunchParameters()
+{
+    FString ParsedId;
+    FString ParsedToken;
+    int32 ParsedPort = 0;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("-InstanceId="), ParsedId) ||
+        !FParse::Value(FCommandLine::Get(), TEXT("-InstanceToken="), ParsedToken) ||
+        !FParse::Value(FCommandLine::Get(), TEXT("-port="), ParsedPort) ||
+        !ValidInstanceId(ParsedId) || !ValidLaunchToken(ParsedToken) ||
+        ParsedPort < 1 || ParsedPort > 65535)
     {
-        UE_LOG(LogTemp, Error, TEXT("MistLand: parametros de instancia invalidos."));
-        return;
+        return false;
     }
+    InstanceId = MoveTemp(ParsedId);
+    InstanceToken = MoveTemp(ParsedToken);
+    InstancePort = ParsedPort;
+    return true;
+}
 
+bool AMistLandWorldGameMode::SendInstanceManagerCommand(
+    const FString& Command, const FString& ExpectedReply) const
+{
     ISocketSubsystem* SocketSubsystem =
         ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
-    if (SocketSubsystem == nullptr)
+    if (!SocketSubsystem)
     {
-        UE_LOG(LogTemp, Error, TEXT("MistLand: sistema de sockets indisponivel."));
-        return;
+        return false;
     }
 
     FSocket* Socket = SocketSubsystem->CreateSocket(
-        NAME_Stream, TEXT("MistLandInstanceRegistration"), false);
-    if (Socket == nullptr)
+        NAME_Stream, TEXT("MistLandInstanceLifecycle"), false);
+    if (!Socket)
     {
-        UE_LOG(LogTemp, Error, TEXT("MistLand: falha ao abrir socket interno."));
-        return;
+        return false;
     }
 
     TSharedRef<FInternetAddr> Address = SocketSubsystem->CreateInternetAddr();
     bool bValidAddress = false;
     Address->SetIp(TEXT("127.0.0.1"), bValidAddress);
-    Address->SetPort(42030);
+    Address->SetPort(InstanceManagerPort);
 
     bool bConfirmed = false;
     if (bValidAddress && Socket->Connect(*Address))
     {
-        const FString Message = FString::Printf(
-            TEXT("READY %s %d %s\n"), *InstanceId, Port, *InstanceToken);
+        // ASCII-only validated identity and token, bounded to one text line.
+        const FString Message = Command + TEXT("\n");
         FTCHARToUTF8 Encoded(*Message);
         const uint8* Data = reinterpret_cast<const uint8*>(Encoded.Get());
         int32 Offset = 0;
-        bool bSent = true;
+        bool bSent = Encoded.Length() <= 256;
 
-        while (Offset < Encoded.Length())
+        while (bSent && Offset < Encoded.Length())
         {
             int32 Sent = 0;
             if (!Socket->Send(Data + Offset, Encoded.Length() - Offset, Sent) ||
@@ -89,32 +155,65 @@ void AMistLandWorldGameMode::ReportWorldStarted()
             Offset += Sent;
         }
 
+        // Small loopback acknowledgment, bounded to avoid hanging the game
+        // thread when the manager is absent or unresponsive.
         if (bSent && Socket->Wait(
-                ESocketWaitConditions::WaitForRead, FTimespan::FromSeconds(2.0)))
+                ESocketWaitConditions::WaitForRead,
+                FTimespan::FromMilliseconds(350)))
         {
-            uint8 ReplyBytes[64]{};
+            uint8 ReplyBytes[96]{};
             int32 Read = 0;
-            if (Socket->Recv(ReplyBytes, sizeof(ReplyBytes) - 1, Read) && Read > 0)
+            if (Socket->Recv(ReplyBytes, sizeof(ReplyBytes) - 1, Read) &&
+                Read > 0)
             {
                 const FString Reply(UTF8_TO_TCHAR(
                     reinterpret_cast<const char*>(ReplyBytes)));
-                bConfirmed = Reply.StartsWith(TEXT("READY_ACK"));
+                bConfirmed = Reply.TrimStartAndEnd().Equals(ExpectedReply,
+                    ESearchCase::CaseSensitive);
             }
         }
     }
 
     Socket->Close();
     SocketSubsystem->DestroySocket(Socket);
+    return bConfirmed;
+}
+
+void AMistLandWorldGameMode::MaintainWorldRegistration()
+{
+    if (GetNetMode() != NM_DedicatedServer ||
+        InstanceId.IsEmpty() || InstanceToken.IsEmpty())
+    {
+        return;
+    }
+
+    const FString Command = FString::Printf(
+        bWorldRegistered
+            ? TEXT("HEARTBEAT %s %d %s")
+            : TEXT("READY %s %d %s"),
+        *InstanceId, InstancePort, *InstanceToken);
+
+    const bool bConfirmed = SendInstanceManagerCommand(
+        Command, bWorldRegistered ? TEXT("HEARTBEAT_ACK") : TEXT("READY_ACK"));
 
     if (bConfirmed)
     {
-        UE_LOG(LogTemp, Display,
-            TEXT("MistLand GameWorld registrado: instancia %s na porta %d."),
-            *InstanceId, Port);
+        if (!bWorldRegistered)
+        {
+            UE_LOG(LogTemp, Display,
+                TEXT("MistLand GameWorld registrado: %s, porta %d."),
+                *InstanceId, InstancePort);
+        }
+        bWorldRegistered = true;
     }
     else
     {
-        UE_LOG(LogTemp, Warning,
-            TEXT("MistLand GameWorld nao conseguiu confirmar inicio com InstanceManager."));
+        if (bWorldRegistered)
+        {
+            UE_LOG(LogTemp, Warning,
+                TEXT("MistLand: comunicacao com InstanceManager perdida para %s; novo READY pendente."),
+                *InstanceId);
+        }
+        bWorldRegistered = false;
     }
 }

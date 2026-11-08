@@ -67,3 +67,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C24 — Montages de esquiva tolerantes a latência
 [C24 — relógio do GameState, cue com timestamp e alinhamento de Montage](docs/MISTLAND_C24_ANIM_DODGE_LATENCY.md): reprodução visual baseada no sinal autoritativo, mesmo se a janela replicada de movimento já terminou; ignora sinais velhos e inicia o clipe no ponto correto. Distância, zoom, direção e fallback Manny preservados.
+
+## C25 — Registro ativo do mundo Unreal
+[Contrato de heartbeat entre Unreal e InstanceManager](docs/MISTLAND_C25_INSTANCE_HEARTBEAT.md): GameMode dedicado registra READY ao iniciar, envia HEARTBEAT a cada 3s e tenta registrar novamente caso o canal local caia. Editor/PIE standalone ficam sem registro. Requer atualizar tambem o repo MistLand_Server, que expirara o READY apos 10s sem contato. O token continua apenas no handshake local; isto nao e autenticacao de usuarios.
