@@ -61,6 +61,35 @@ int32 CompareClientVersions(const TArray<int32>& Left, const TArray<int32>& Righ
     return 0;
 }
 
+void ReadInstalledUpdateVersions(FString& ClientVersion, FString& ContentVersion)
+{
+    if (GConfig)
+    {
+        GConfig->GetString(
+            TEXT("/Script/EngineSettings.GeneralProjectSettings"),
+            TEXT("ProjectVersion"), ClientVersion, GGameIni);
+        GConfig->GetString(TEXT("MistLandUpdates"),
+            TEXT("BundledContentVersion"), ContentVersion, GGameIni);
+    }
+
+#if !UE_BUILD_SHIPPING
+    // Built-in values only for the development build when the editor has
+    // not reloaded DefaultGame.ini. Never treat them as signed patch data.
+    if (ClientVersion.IsEmpty())
+    {
+        ClientVersion = TEXT("0.1.0");
+        UE_LOG(LogTemp, Warning,
+            TEXT("MistLand Update: ProjectVersion ausente na configuracao carregada; usando 0.1.0 em desenvolvimento."));
+    }
+    if (ContentVersion.IsEmpty())
+    {
+        ContentVersion = TEXT("0");
+        UE_LOG(LogTemp, Warning,
+            TEXT("MistLand Update: BundledContentVersion ausente na configuracao carregada; usando 0 em desenvolvimento."));
+    }
+#endif
+}
+
 FString GetMistLandPlatform()
 {
 #if PLATFORM_WINDOWS
@@ -492,10 +521,25 @@ void UMistLandGameInstance::BeginUpdateCheck()
     CancelUpdateCheck();
 
     FString ManifestUrl;
-    if (!GConfig ||
-        !GConfig->GetString(TEXT("MistLandUpdates"), TEXT("ManifestUrl"),
-            ManifestUrl, GGameIni) ||
-        ManifestUrl.IsEmpty())
+    if (GConfig)
+    {
+        GConfig->GetString(TEXT("MistLandUpdates"), TEXT("ManifestUrl"),
+            ManifestUrl, GGameIni);
+    }
+    ManifestUrl.TrimStartAndEndInline();
+
+#if !UE_BUILD_SHIPPING
+    if (ManifestUrl.IsEmpty())
+    {
+        // The editor may have cached Game.ini before the Git Pull. This
+        // localhost fallback is intentionally excluded from Shipping builds.
+        ManifestUrl = TEXT("http://127.0.0.1/api/mistland/manifest.php");
+        UE_LOG(LogTemp, Warning,
+            TEXT("MistLand Update: ManifestUrl nao encontrada em '%s'. Usando API local de desenvolvimento: %s"),
+            *GGameIni, *ManifestUrl);
+    }
+#endif
+    if (ManifestUrl.IsEmpty())
     {
         SetUpdateStatus(EMistLandUpdateStatus::Failed,
             TEXT("Falha: URL de atualizacoes nao configurada."));
@@ -519,10 +563,8 @@ void UMistLandGameInstance::BeginUpdateCheck()
 
     FString LocalClientVersion;
     FString LocalContentVersion;
-    if (!GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"),
-            TEXT("ProjectVersion"), LocalClientVersion, GGameIni) ||
-        !GConfig->GetString(TEXT("MistLandUpdates"),
-            TEXT("BundledContentVersion"), LocalContentVersion, GGameIni))
+    ReadInstalledUpdateVersions(LocalClientVersion, LocalContentVersion);
+    if (LocalClientVersion.IsEmpty() || LocalContentVersion.IsEmpty())
     {
         SetUpdateStatus(EMistLandUpdateStatus::Failed,
             TEXT("Falha: versao local nao configurada."));
@@ -631,10 +673,7 @@ void UMistLandGameInstance::ProcessUpdateResponse(
 #endif
 
     FString LocalClient, LocalContent;
-    GConfig->GetString(TEXT("/Script/EngineSettings.GeneralProjectSettings"),
-        TEXT("ProjectVersion"), LocalClient, GGameIni);
-    GConfig->GetString(TEXT("MistLandUpdates"),
-        TEXT("BundledContentVersion"), LocalContent, GGameIni);
+    ReadInstalledUpdateVersions(LocalClient, LocalContent);
 
     TArray<int32> Installed, LatestParts, MinimumParts;
     if (!ParseClientVersion(LocalClient, Installed) ||

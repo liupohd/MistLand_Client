@@ -100,3 +100,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C35 — Primeira verificação real de atualizações via site
 [C35 — consulta HTTP e comparação de versões](docs/MISTLAND_C35_BOOT_API_UPDATES.md): cliente Unreal consulta manifesto da API no repositório `liupohd/htdocs` (site C02) ao abrir Entry, valida esquema/versões e distingue atualizado, atualização necessária e falha. Downloads e instalador ainda pendentes; evita sucesso falso e preserva botão local exclusivamente dev.
+
+## C35 FIX — Recuperação de URL da API de atualização
+[C35 FIX](docs/MISTLAND_C35_FIX_URL_INI.md): quando `GGameIni` do Editor não tiver as configurações puxadas do Git, usar `127.0.0.1` apenas em build não-Shipping e registrar avisos; Shipping exige configuração real. Verificação de versões pela API continua obrigatória.
