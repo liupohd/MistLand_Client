@@ -76,3 +76,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C27 — Reativar crouch e ligar animações com sequências reais
 [C27 — esquiva + crouch no AnimBP do Manny](docs/MISTLAND_C27_ESQUIVA_AGACHAR_ANIMACOES.md): C/Ctrl volta a agachar nativamente com rede/cápsula; AnimInstance lê postura e alterna Dynamic Montages de crouch idle/walk e esquiva direcional se clipes reais forem atribuídos. Requer Slot e `ABP_MistLand_Locomotion` locais para ver animações. Esquiva C18, câmera C20 e backend intactos.
+
+## C28 — Checkpoint para retomar animações Game Animation Sample
+[C28 — retomada GASP + QingGong](docs/MISTLAND_C28_CHECKPOINT_GASP_QINGGONG.md): projeto GASP 5.8 instalado; pastas Crouch e Avoidance identificadas; nenhuma animação migrada ainda. Retomada: escolher clipes reais de crouch idle/walk e esquivas no editor, migrar, retargetar e ligar ao AnimBP C27. Somente documentação, sem alterar gameplay.
