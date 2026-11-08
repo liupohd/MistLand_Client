@@ -1,11 +1,14 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "MistLandAppearanceTypes.h"
 #include "Widgets/SCompoundWidget.h"
 
 class SBox;
 class SEditableTextBox;
 class STextBlock;
+
+DECLARE_DELEGATE_OneParam(FMistLandAppearanceEdited, const FMistLandAppearanceProfile&);
 
 /**
  * Native Unreal UI built from the MistLand reference images.
@@ -18,6 +21,7 @@ public:
     SLATE_BEGIN_ARGS(SMistLandCharacterFrontEnd) {}
         SLATE_ARGUMENT(FString, AccountName)
         SLATE_EVENT(FSimpleDelegate, OnReturnToLogin)
+        SLATE_EVENT(FMistLandAppearanceEdited, OnAppearanceEdited)
     SLATE_END_ARGS()
 
     void Construct(const FArguments& InArgs);
@@ -25,6 +29,8 @@ public:
 private:
     FString AccountName;
     FSimpleDelegate ReturnToLogin;
+    FMistLandAppearanceEdited AppearanceEdited;
+    FMistLandAppearanceProfile Appearance;
     TSharedPtr<SBox> ScreenRoot;
     TSharedPtr<SBox> SettingsRoot;
     TSharedPtr<SEditableTextBox> CharacterNameInput;
@@ -47,4 +53,5 @@ private:
     TSharedRef<SWidget> MakePresets(const FString& Title, int32 Count);
     TSharedRef<SWidget> MakePalette(bool bSkin);
     void SubmitCharacterPreview();
+    void EmitAppearanceEdited();
 };

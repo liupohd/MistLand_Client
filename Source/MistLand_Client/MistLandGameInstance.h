@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/GameInstance.h"
+#include "MistLandAppearanceTypes.h"
 class FJsonObject;
 class IHttpRequest;
 class STextBlock;
@@ -9,6 +10,7 @@ class SEditableTextBox;
 class SWidget;
 class SMistLandCharacterFrontEnd;
 class UGameViewportClient;
+class UMistLandAppearanceComponent;
 
 #include "MistLandGameInstance.generated.h"
 
@@ -98,6 +100,7 @@ private:
     // Slate UI lives only in the local client and is cleaned up on travel.
     TSharedPtr<SWidget> FrontEndWidget;
     TSharedPtr<SMistLandCharacterFrontEnd> CharacterFrontEnd;
+    TWeakObjectPtr<UMistLandAppearanceComponent> PreviewAppearanceComponent;
     TWeakObjectPtr<UGameViewportClient> FrontEndViewport;
     TSharedPtr<STextBlock> UpdateStatusWidget;
     // Transient frontend fields; never cache or log a password.
@@ -134,6 +137,7 @@ private:
     FString GetAccountApiUrl() const;
 #if !UE_BUILD_SHIPPING
     void ShowCharacterSelectionPreview();
+    void HandleAppearanceEdited(const FMistLandAppearanceProfile& Edited);
 #endif
     void ShowRegistrationPage();
     void ReplaceFrontEndScreen(const TSharedRef<SWidget>& Screen);

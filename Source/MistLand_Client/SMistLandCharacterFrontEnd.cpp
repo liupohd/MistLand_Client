@@ -68,6 +68,10 @@ void SMistLandCharacterFrontEnd::Construct(const FArguments& InArgs)
 {
     AccountName = InArgs._AccountName;
     ReturnToLogin = InArgs._OnReturnToLogin;
+    AppearanceEdited = InArgs._OnAppearanceEdited;
+    Appearance.BaseBodyId = FName(TEXT("Auriel_Female"));
+    Appearance.FacePresetId = FName(TEXT("Face_01"));
+    Appearance.BodyPresetId = FName(TEXT("Body_01"));
 
     ChildSlot
     [
@@ -91,6 +95,7 @@ void SMistLandCharacterFrontEnd::OpenCreation()
     SettingsRoot.Reset();
     ScreenRoot->SetContent(BuildCreation());
     RefreshSettings();
+    EmitAppearanceEdited();
 }
 
 TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSelection()
@@ -268,6 +273,8 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildCreation()
             .OnClicked_Lambda([this, Index]()
             {
                 SelectedClass = Index;
+                // ClassId is gameplay metadata, not an anatomical morph.
+                EmitAppearanceEdited();
                 return FReply::Handled();
             })
         ];
@@ -296,6 +303,8 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildCreation()
             .OnClicked_Lambda([this, Index]()
             {
                 SelectedBody = Index;
+                Appearance.BaseBodyId = FName(Index == 0 ? TEXT("Auriel_Male") : TEXT("Auriel_Female"));
+                EmitAppearanceEdited();
                 return FReply::Handled();
             })
         ];
@@ -458,7 +467,21 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::MakeSlider(
             })
             .OnValueChanged_Lambda([this, Key](float Value)
             {
-                Sliders.Add(Key, FMath::Clamp(Value, 0.0f, 1.0f));
+                const float Normalized = FMath::Clamp(Value, 0.0f, 1.0f);
+                Sliders.Add(Key, Normalized);
+                if (Key == TEXT("C00_07"))
+                {
+                    Appearance.AgeAppearance = Normalized;
+                }
+                else if (Key.StartsWith(TEXT("C05_")))
+                {
+                    Appearance.BodySliders.Add(FName(*Key), Normalized);
+                }
+                else
+                {
+                    Appearance.FaceSliders.Add(FName(*Key), Normalized);
+                }
+                EmitAppearanceEdited();
             })
         ];
 }
@@ -483,6 +506,15 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::MakePresets(
             .OnClicked_Lambda([this, Index]()
             {
                 SelectedPresets.Add(ActiveCategory, Index);
+                if (ActiveCategory == 0)
+                {
+                    Appearance.FacePresetId = FName(*FString::Printf(TEXT("Face_%02d"), Index + 1));
+                }
+                else if (ActiveCategory == 5)
+                {
+                    Appearance.BodyPresetId = FName(*FString::Printf(TEXT("Body_%02d"), Index + 1));
+                }
+                EmitAppearanceEdited();
                 return FReply::Handled();
             })
         ];
@@ -522,10 +554,19 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::MakePalette(bool bSkin)
             .Text(FText::FromString(TEXT(" ")))
             .ContentPadding(FMargin(8.0f, 8.0f))
             .ButtonColorAndOpacity(Swatches[Index])
-            .OnClicked_Lambda([this, bSkin, Index]()
+            .OnClicked_Lambda([this, bSkin, Index, Color = Swatches[Index]]()
             {
-                if (bSkin) SkinColorIndex = Index;
-                else HairColorIndex = Index;
+                if (bSkin)
+                {
+                    SkinColorIndex = Index;
+                    Appearance.SkinTone = Color;
+                }
+                else
+                {
+                    HairColorIndex = Index;
+                    Appearance.HairColor = Color;
+                }
+                EmitAppearanceEdited();
                 return FReply::Handled();
             })
         ];
@@ -576,7 +617,8 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSettings()
     {
     case 0: Labels = {TEXT("Largura do rosto"), TEXT("Altura do rosto"),
                      TEXT("Macas do rosto"), TEXT("Mandibula"), TEXT("Queixo"),
-                     TEXT("Tamanho do nariz"), TEXT("Labios")}; break;
+                     TEXT("Tamanho do nariz"), TEXT("Labios"),
+                     TEXT("Idade aparente")}; break;
     case 1: Labels = {TEXT("Volume"), TEXT("Comprimento"),
                      TEXT("Franja"), TEXT("Ondulacao")}; break;
     case 2: Labels = {TEXT("Abertura"), TEXT("Distancia"),
@@ -595,11 +637,14 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSettings()
                        TEXT("Intensidade")}; break;
     }
 
-    for (const FString& Label : Labels)
+    // Channel keys survive localization and changing visible labels.
+    for (int32 ControlIndex = 0; ControlIndex < Labels.Num(); ++ControlIndex)
     {
+        const FString ChannelKey = FString::Printf(
+            TEXT("C%02d_%02d"), ActiveCategory, ControlIndex);
         Fields->AddSlot().AutoHeight()
         [
-            MakeSlider(FString::Printf(TEXT("%d:%s"), ActiveCategory, *Label), Label)
+            MakeSlider(ChannelKey, Labels[ControlIndex])
         ];
     }
     Fields->AddSlot().AutoHeight().Padding(0, 12, 0, 5)
@@ -628,4 +673,9 @@ void SMistLandCharacterFrontEnd::SubmitCharacterPreview()
     FeedbackText->SetText(FText::FromString(
         TEXT("Visual configurado na interface. Cadastro do personagem precisa do LoginServer e da persistencia real.")));
     // Deliberately no character-list mutation and no fake CreateCharacter success.
+}
+
+void SMistLandCharacterFrontEnd::EmitAppearanceEdited()
+{
+    AppearanceEdited.ExecuteIfBound(Appearance);
 }

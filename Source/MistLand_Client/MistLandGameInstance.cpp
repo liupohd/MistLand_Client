@@ -1,6 +1,9 @@
 #include "MistLandGameInstance.h"
 #include "MistLandRememberMe.h"
 #include "SMistLandCharacterFrontEnd.h"
+#include "MistLandAppearanceComponent.h"
+#include "EngineUtils.h"
+#include "GameFramework/Actor.h"
 
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
@@ -524,12 +527,47 @@ void UMistLandGameInstance::ShowCharacterSelectionPreview()
         SNew(SMistLandCharacterFrontEnd)
         .AccountName(WebAccountName)
         .OnReturnToLogin(FSimpleDelegate::CreateUObject(
-            this, &UMistLandGameInstance::LogoutWebAccount));
+            this, &UMistLandGameInstance::LogoutWebAccount))
+        .OnAppearanceEdited(FMistLandAppearanceEdited::CreateUObject(
+            this, &UMistLandGameInstance::HandleAppearanceEdited));
 
     CharacterFrontEnd = Screen;
     ReplaceFrontEndScreen(Screen);
     UE_LOG(LogTemp, Display,
         TEXT("MistLand Boot: previsualizacao local de selecao/criacao aberta. Sem personagens carregados."));
+}
+void UMistLandGameInstance::HandleAppearanceEdited(
+    const FMistLandAppearanceProfile& Edited)
+{
+    UWorld* World = GetWorld();
+    if (!World || IsRunningDedicatedServer() ||
+        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry"))
+    {
+        return;
+    }
+
+    UMistLandAppearanceComponent* Component =
+        PreviewAppearanceComponent.Get();
+    if (!IsValid(Component))
+    {
+        // Component is attached to the actual MetaHuman preview BP when
+        // the character scene exists. No fake mesh for the Engine Entry map.
+        for (TActorIterator<AActor> It(World); It; ++It)
+        {
+            if (UMistLandAppearanceComponent* Found =
+                It->FindComponentByClass<UMistLandAppearanceComponent>())
+            {
+                PreviewAppearanceComponent = Found;
+                Component = Found;
+                break;
+            }
+        }
+    }
+
+    if (IsValid(Component))
+    {
+        Component->ApplyAppearance(Edited);
+    }
 }
 #endif
 
@@ -1261,6 +1299,7 @@ void UMistLandGameInstance::HideFrontEnd()
 
     ClearAccountInputs();
     CharacterFrontEnd.Reset();
+    PreviewAppearanceComponent.Reset();
     FrontEndWidget.Reset();
     FrontEndViewport.Reset();
     UpdateStatusWidget.Reset();

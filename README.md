@@ -130,3 +130,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C43 — MetaHuman full body: aparencia versionada e morph bindings
 [C43 — base de personalização de corpo e rosto](docs/MISTLAND_C43_METAHUMAN_CORPO_INTEIRO.md): componente C++ para malhas MetaHuman importadas com morph targets, materiais e presets; sem dependência do plugin experimental Collections. A arte/rig/UI 3D ainda exigem configurar os assets na Unreal.
+
+## C44 — UI de personalização ligada ao MetaHuman full-body C43
+[C44 — bindings UI -> perfil de aparência -> componente MetaHuman](docs/MISTLAND_C44_METAHUMAN_UI_INTEGRACAO.md): reutiliza o esquema C43, emite presets/controles com nomes estáveis e aplica somente a meshes/morphs existentes de ator 3D. Cena MetaHuman ainda depende de assets criados no Editor UE5.8; sem simular morph visual.

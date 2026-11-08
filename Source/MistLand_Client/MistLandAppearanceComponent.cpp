@@ -1,6 +1,7 @@
 #include "MistLandAppearanceComponent.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 namespace
@@ -100,6 +101,12 @@ void UMistLandAppearanceComponent::ApplyOneMorph(
     const TMap<FName, float>& Source =
         Binding.Mesh == EMistLandAppearanceMesh::Face
             ? Appearance.FaceSliders : Appearance.BodySliders;
+
+    if (!Mesh->GetSkeletalMeshAsset()->FindMorphTarget(Binding.MorphTarget))
+    {
+        // Do not report a morph as applied when the imported asset lacks it.
+        return;
+    }
 
     const float* Value = Source.Find(Binding.SliderKey);
     // Unspecified slider is neutral, not an arbitrary extreme.
