@@ -82,3 +82,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C29 — Rastreamento do boot original
 [C29 — GameRoot / startup.lua / main.lua / init_ctrl.lua / play.lua](docs/MISTLAND_C29_BOOT_ORIGINAL.md): mapeado o boot Unity da pasta `Game/Scripts/Boot`, tela de loading e sequência até `LoginCtrl.StartLogin`; Unreal atualmente entra direto em `MistLand_World` pelo `Engine.GameInstance`. Somente auditoria, sem alterar gameplay ou servidores.
+
+## C30 — Boot nativo persistente do cliente
+[C30 — MistLandGameInstance](docs/MISTLAND_C30_BOOT_GAMEINSTANCE.md): a Unreal passa a usar um unico GameInstance com callbacks reais de carregamento de mapas, estado de boot e ciclo de vida; `MistLand_World` e a gameplay atual continuam abrindo normalmente. Sem login ou loading visual falsos; servidor, esquiva, crouch e câmera intactos.
