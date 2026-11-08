@@ -85,3 +85,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C30 — Boot nativo persistente do cliente
 [C30 — MistLandGameInstance](docs/MISTLAND_C30_BOOT_GAMEINSTANCE.md): a Unreal passa a usar um unico GameInstance com callbacks reais de carregamento de mapas, estado de boot e ciclo de vida; `MistLand_World` e a gameplay atual continuam abrindo normalmente. Sem login ou loading visual falsos; servidor, esquiva, crouch e câmera intactos.
+
+## C31 — Loading real durante troca de mapa
+[C31 — MoviePlayer e Slate no Boot](docs/MISTLAND_C31_LOADING_REAL.md): a transição real do mapa mostra MISTLAND / CARREGANDO MUNDO sem porcentagem fictícia, fecha automaticamente ao concluir; visual apenas em Standalone/packaged, sem interferir no Dedicated Server nem alterar o gameplay C30.

@@ -2,6 +2,12 @@
 
 #include "Engine/World.h"
 #include "UObject/UObjectGlobals.h"
+#include "MoviePlayer.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Images/SThrobber.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
 
 void UMistLandGameInstance::Init()
 {
@@ -76,6 +82,63 @@ void UMistLandGameInstance::HandlePreLoadMap(const FString& InMapName)
     SetBootPhase(EMistLandBootPhase::LoadingMap);
     UE_LOG(LogTemp, Display, TEXT("MistLand Boot: loading map %s"),
         *PendingMapName);
+
+    // The map load can block the game thread; UMG/actor ticking would freeze.
+    // MoviePlayer drives a Slate-only widget during real map transitions.
+    // It does not run in standard PIE or on headless Dedicated Servers.
+    if (!IsRunningDedicatedServer() && IsMoviePlayerEnabled())
+    {
+        IGameMoviePlayer* MoviePlayer = GetMoviePlayer();
+        if (MoviePlayer)
+        {
+            FLoadingScreenAttributes Loading;
+            Loading.MinimumLoadingScreenDisplayTime = -1.0f;
+            Loading.bAutoCompleteWhenLoadingCompletes = true;
+            Loading.bWaitForManualStop = false;
+            Loading.bMoviesAreSkippable = false;
+
+            // No percentages or network progress are invented: this
+            // indicates that Unreal is genuinely loading a level.
+            Loading.WidgetLoadingScreen =
+                SNew(SBorder)
+                .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+                .BorderBackgroundColor(FLinearColor(0.045f, 0.018f, 0.085f, 1.0f))
+                .HAlign(HAlign_Center)
+                .VAlign(VAlign_Center)
+                [
+                    SNew(SVerticalBox)
+                    + SVerticalBox::Slot()
+                    .AutoHeight()
+                    .HAlign(HAlign_Center)
+                    .Padding(0.0f, 0.0f, 0.0f, 22.0f)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("MISTLAND")))
+                        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 36))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.88f, 0.68f, 0.32f, 1.0f)))
+                    ]
+                    + SVerticalBox::Slot()
+                    .AutoHeight()
+                    .HAlign(HAlign_Center)
+                    .Padding(0.0f, 0.0f, 0.0f, 16.0f)
+                    [
+                        SNew(SThrobber)
+                    ]
+                    + SVerticalBox::Slot()
+                    .AutoHeight()
+                    .HAlign(HAlign_Center)
+                    [
+                        SNew(STextBlock)
+                        .Text(FText::FromString(TEXT("CARREGANDO MUNDO")))
+                        .ColorAndOpacity(FSlateColor(FLinearColor(
+                            0.86f, 0.82f, 0.91f, 1.0f)))
+                    ]
+                ];
+
+            MoviePlayer->SetupLoadingScreen(Loading);
+        }
+    }
 }
 
 void UMistLandGameInstance::HandlePostLoadMap(UWorld* LoadedWorld)

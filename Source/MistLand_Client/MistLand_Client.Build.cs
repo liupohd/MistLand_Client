@@ -10,10 +10,9 @@ public class MistLand_Client : ModuleRules
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "Sockets", "Networking" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Sockets", "Networking", "MoviePlayer", "Slate", "SlateCore" });
 
-		// Uncomment if you are using Slate UI
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
+		// Boot loading screen uses the native MoviePlayer with a pure Slate widget.
 		
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
