@@ -73,3 +73,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C26 — Auditoria de gameplay do cliente original
 [C26 — matriz legado Unity x Unreal e ordem de porte](docs/MISTLAND_C26_AUDITORIA_GAMEPLAY_LEGADO.md): cenário/atores, combate, interação e loot, QingGong/montarias, missões, morte, inventário e HUD mapeados pelos fontes originais no Drive. Checkpoint exclusivamente documental: nenhuma mecânica, câmera, esquiva, backend ou asset alterado.
+
+## C27 — Reativar crouch e ligar animações com sequências reais
+[C27 — esquiva + crouch no AnimBP do Manny](docs/MISTLAND_C27_ESQUIVA_AGACHAR_ANIMACOES.md): C/Ctrl volta a agachar nativamente com rede/cápsula; AnimInstance lê postura e alterna Dynamic Montages de crouch idle/walk e esquiva direcional se clipes reais forem atribuídos. Requer Slot e `ABP_MistLand_Locomotion` locais para ver animações. Esquiva C18, câmera C20 e backend intactos.

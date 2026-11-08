@@ -55,7 +55,7 @@ public:
     void SetSprintRequested(bool bRequested);
     void RequestDodge(const FVector& DesiredWorldDirection);
 
-    /** Toggle native CharacterMovement crouch; ready for a future slide state. */
+    /** Toggle native CharacterMovement crouch; visual state is in AnimInstance. */
     UFUNCTION(BlueprintCallable, Category = "MistLand|Traversal")
     void ToggleCrouch();
 

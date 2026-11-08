@@ -5,6 +5,7 @@
 #include "MistLandLocomotionAnimInstance.generated.h"
 
 class UAnimMontage;
+class UAnimSequenceBase;
 
 /**
  * Animation-only bridge for the existing explorer character.
@@ -50,6 +51,21 @@ public:
     UPROPERTY(Transient, BlueprintReadOnly, Category = "MistLand|Animation|Dodge")
     FVector2D MistLandDodgeDirection = FVector2D::ZeroVector;
 
+    /** Native, replicated ACharacter crouch state. Never infer from camera Z. */
+    UPROPERTY(Transient, BlueprintReadOnly, Category = "MistLand|Animation|Crouch")
+    bool bMistLandIsCrouching = false;
+
+    UPROPERTY(Transient, BlueprintReadOnly, Category = "MistLand|Animation|Crouch")
+    bool bMistLandCrouchMoving = false;
+
+    /** Speed parameter for future proper crouch Blend Space. */
+    UPROPERTY(Transient, BlueprintReadOnly, Category = "MistLand|Animation|Crouch")
+    float MistLandCrouchSpeed = 0.0f;
+
+    /** Smooth stance factor for a future layered crouch state. */
+    UPROPERTY(Transient, BlueprintReadOnly, Category = "MistLand|Animation|Crouch")
+    float MistLandCrouchBlendAlpha = 0.0f;
+
 protected:
     /** Optional in-place montage assets: they require a matching ABP Slot. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Dodge")
@@ -63,6 +79,39 @@ protected:
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Dodge")
     TObjectPtr<UAnimMontage> DodgeRightMontage;
+
+    /** Optional raw sequences; dynamically played in DefaultSlot when no
+     * dedicated Montage is assigned. Slots must exist in the AnimGraph.
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Dodge")
+    TObjectPtr<UAnimSequenceBase> DodgeForwardSequence;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Dodge")
+    TObjectPtr<UAnimSequenceBase> DodgeBackwardSequence;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Dodge")
+    TObjectPtr<UAnimSequenceBase> DodgeLeftSequence;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Dodge")
+    TObjectPtr<UAnimSequenceBase> DodgeRightSequence;
+
+    /** Set a real idle + walk sequence in Class Defaults. If installed, the
+     * AnimInstance blends between them with dynamic Montages in DefaultSlot.
+     * For polished movement, a 1D/2D crouch Blend Space is preferred later.
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Crouch")
+    TObjectPtr<UAnimSequenceBase> CrouchIdleSequence;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Crouch")
+    TObjectPtr<UAnimSequenceBase> CrouchWalkSequence;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Crouch",
+        meta = (ClampMin = "1"))
+    float CrouchWalkAnimationThreshold = 18.0f;
+
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation",
+        meta = (ToolTip = "The Slot node must also be present in the AnimGraph."))
+    FName AnimationSlotName = TEXT("DefaultSlot");
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Dodge",
         meta = (ClampMin = "0.1", ClampMax = "3.0"))
@@ -80,7 +129,15 @@ private:
      * times during the same replicated dodge window.
      */
     int32 LastPlayedDodgeSequence = 0;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimMontage> ActiveCrouchMontage;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimSequenceBase> ActiveCrouchSequence;
+
     void ResetLocomotionState();
+    void UpdateCrouchAnimation();
     void TryPlayDirectionalDodgeMontage(
         const FVector2D& CueDirection, float CueAgeSeconds);
 };

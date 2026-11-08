@@ -49,11 +49,9 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
     Movement->BrakingFriction = 7.0f;
     Movement->BrakingFrictionFactor = 1.0f;
 
-    // Native crouch: capsule clearance and network prediction are handled by
-    // CharacterMovement, not a custom RPC or a second movement component.
-    // Crouch is intentionally paused until compatible crouch animations exist.
-    // Keep all tuning and code for future reactivation.
-    Movement->GetNavAgentPropertiesRef().bCanCrouch = false;
+    // C27: native crouch restored. Use Unreal prediction, capsule clearance
+    // and replicated bIsCrouched; visual clips are selected by AnimInstance.
+    Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
     Movement->SetCrouchedHalfHeight(CrouchCapsuleHalfHeight);
     Movement->MaxWalkSpeedCrouched = CrouchMoveSpeed;
 
@@ -338,32 +336,33 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
 
 void AMistLandExplorerCharacter::ToggleCrouch()
 {
-    // Temporarily disabled: C/Ctrl/gamepad must not change camera or capsule.
-    // Retain this method for the future crouch + slide + stealth integration.
-    if (!GetCharacterMovement()->CanEverCrouch())
-    {
-        return;
-    }
-
     if (!IsLocallyControlled() && !HasAuthority())
     {
         return;
     }
 
     UCharacterMovementComponent* Movement = GetCharacterMovement();
-    if (!Movement)
+    if (!Movement || !Movement->CanEverCrouch())
     {
         return;
     }
 
-    // bWantsToCrouch also covers the frame before the capsule shrinks.
+    // Crouch cannot be queued during the brief committed dodge.
+    if (bDodgeTravelActive)
+    {
+        return;
+    }
+
+    // bWantsToCrouch includes the prediction frame before capsule changes.
     if (bIsCrouched || Movement->bWantsToCrouch)
     {
-        UnCrouch(); // Safe under low ceilings: the engine checks room to stand.
+        UnCrouch(); // Engine verifies clearance under low ceilings.
     }
     else if (Movement->IsMovingOnGround())
     {
-        Crouch(); // Uses CharacterMovement's built-in saved move / replication.
+        // Stop sprint on entry; native crouch speed governs actual movement.
+        SetSprintRequested(false);
+        Crouch();
     }
 }
 
