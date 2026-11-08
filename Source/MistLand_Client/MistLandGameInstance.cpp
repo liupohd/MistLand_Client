@@ -1,7 +1,7 @@
 #include "MistLandGameInstance.h"
 
 #include "Engine/World.h"
-#include "UObject/CoreUObjectDelegates.h"
+#include "UObject/UObjectGlobals.h"
 
 void UMistLandGameInstance::Init()
 {
