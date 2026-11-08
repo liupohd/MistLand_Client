@@ -127,3 +127,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C42 FIX — Live Coding WinCred sem LNK2019
 [C42 FIX — correção das referências ao WinCred](docs/MISTLAND_C42_AUTOLOGIN_WINDOWS.md): funções CredWriteW/CredReadW/CredDeleteW/CredFree resolvidas dinamicamente via Advapi32.dll, sem símbolos externos no linker de patches Live Coding. Exige Pull e reiniciar Editor para atualizar Build.cs.
+
+## C43 — MetaHuman full body: aparencia versionada e morph bindings
+[C43 — base de personalização de corpo e rosto](docs/MISTLAND_C43_METAHUMAN_CORPO_INTEIRO.md): componente C++ para malhas MetaHuman importadas com morph targets, materiais e presets; sem dependência do plugin experimental Collections. A arte/rig/UI 3D ainda exigem configurar os assets na Unreal.
