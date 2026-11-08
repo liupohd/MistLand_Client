@@ -323,6 +323,11 @@ void UMistLandGameInstance::ShowFrontEnd()
         return;
     }
 
+    // Every visit to Entry starts with a new real update check.
+    // Login/registration are rendered only after a validated UpToDate result.
+    SetUpdateStatus(EMistLandUpdateStatus::NotStarted,
+        TEXT("Preparando verificacao de atualizacoes."));
+
     TSharedRef<SVerticalBox> Panel = SNew(SVerticalBox);
 
     Panel->AddSlot()
@@ -390,22 +395,107 @@ void UMistLandGameInstance::ShowFrontEnd()
         })
     ];
 
-    Panel->AddSlot()
+    TSharedRef<SWidget> Screen =
+        SNew(SBorder)
+        .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+        .BorderBackgroundColor(FLinearColor(0.042f, 0.018f, 0.075f, 1.0f))
+        .HAlign(HAlign_Center)
+        .VAlign(VAlign_Center)
+        [
+            Panel
+        ];
+
+    FrontEndWidget = Screen;
+    FrontEndViewport = Viewport;
+    Viewport->AddViewportWidgetContent(Screen, 200);
+    UE_LOG(LogTemp, Display, TEXT("MistLand Boot: tela de verificacao de atualizacoes no Entry."));
+    BeginUpdateCheck();
+}
+
+void UMistLandGameInstance::ShowAccountFrontEnd()
+{
+    // The loading screen is left only after a real successful check.
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        IsRunningDedicatedServer() ||
+        !FrontEndWidget.IsValid())
+    {
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    UGameViewportClient* Viewport = FrontEndViewport.Get();
+    if (!IsValid(World) ||
+        World->GetGameInstance() != this ||
+        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry") ||
+        !Viewport ||
+        Viewport->GetGameInstance() != this)
+    {
+        return;
+    }
+
+    TSharedRef<SVerticalBox> AccountPanel = SNew(SVerticalBox);
+
+    AccountPanel->AddSlot()
     .AutoHeight()
     .HAlign(HAlign_Center)
-    .Padding(0.0f, 0.0f, 0.0f, 14.0f)
+    .Padding(0.0f, 0.0f, 0.0f, 22.0f)
     [
         SNew(STextBlock)
-        .Text(FText::FromString(TEXT("LOGIN: aguardando integracao com o LoginServer")))
-        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 13))
-        .ColorAndOpacity(FSlateColor(FLinearColor(0.77f, 0.72f, 0.81f, 1.0f)))
+        .Text(FText::FromString(TEXT("MISTLAND")))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 56))
+        .ColorAndOpacity(FSlateColor(FLinearColor(0.9f, 0.71f, 0.36f, 1.0f)))
+    ];
+
+    AccountPanel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 22.0f)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("LOGIN / REGISTRO")))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 19))
+        .ColorAndOpacity(FSlateColor(FLinearColor(0.84f, 0.80f, 0.90f, 1.0f)))
+    ];
+
+    AccountPanel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 18.0f)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("Atualizacoes verificadas. LoginServer ainda nao conectado.")))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 14))
+        .ColorAndOpacity(FSlateColor(FLinearColor(0.79f, 0.75f, 0.84f, 1.0f)))
+    ];
+
+    // Only the UI separation is implemented here. No fake credentials,
+    // registration, or authentication success is introduced.
+    AccountPanel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 12.0f)
+    [
+        SNew(SButton)
+        .Text(FText::FromString(TEXT("ENTRAR (EM INTEGRACAO)")))
+        .ContentPadding(FMargin(28.0f, 11.0f))
+        .IsEnabled(false)
+    ];
+
+    AccountPanel->AddSlot()
+    .AutoHeight()
+    .HAlign(HAlign_Center)
+    .Padding(0.0f, 0.0f, 0.0f, 20.0f)
+    [
+        SNew(SButton)
+        .Text(FText::FromString(TEXT("CRIAR CONTA (EM INTEGRACAO)")))
+        .ContentPadding(FMargin(28.0f, 11.0f))
+        .IsEnabled(false)
     ];
 
 #if !UE_BUILD_SHIPPING
-    Panel->AddSlot()
+    AccountPanel->AddSlot()
     .AutoHeight()
     .HAlign(HAlign_Center)
-    .Padding(0.0f, 12.0f, 0.0f, 0.0f)
     [
         SNew(SButton)
         .Text(FText::FromString(TEXT("ENTRAR NO MUNDO (DESENVOLVIMENTO)")))
@@ -420,33 +510,26 @@ void UMistLandGameInstance::ShowFrontEnd()
             return FReply::Handled();
         })
     ];
-#else
-    Panel->AddSlot()
-    .AutoHeight()
-    .HAlign(HAlign_Center)
-    .Padding(0.0f, 12.0f, 0.0f, 0.0f)
-    [
-        SNew(STextBlock)
-        .Text(FText::FromString(TEXT("Acesso indisponivel ate conectar autenticacao real")))
-        .ColorAndOpacity(FSlateColor(FLinearColor(0.9f, 0.71f, 0.36f, 1.0f)))
-    ];
 #endif
 
-    TSharedRef<SWidget> Screen =
+    TSharedRef<SWidget> AccountScreen =
         SNew(SBorder)
         .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
         .BorderBackgroundColor(FLinearColor(0.042f, 0.018f, 0.075f, 1.0f))
         .HAlign(HAlign_Center)
         .VAlign(VAlign_Center)
         [
-            Panel
+            AccountPanel
         ];
 
-    FrontEndWidget = Screen;
-    FrontEndViewport = Viewport;
-    Viewport->AddViewportWidgetContent(Screen, 200);
-    UE_LOG(LogTemp, Display, TEXT("MistLand Boot: frontend ativo no mapa Entry."));
-    BeginUpdateCheck();
+    // Remove the loading widget entirely; this is not a mixed screen.
+    Viewport->RemoveViewportWidgetContent(FrontEndWidget.ToSharedRef());
+    FrontEndWidget = AccountScreen;
+    UpdateStatusWidget.Reset();
+    Viewport->AddViewportWidgetContent(AccountScreen, 200);
+
+    UE_LOG(LogTemp, Display,
+        TEXT("MistLand Boot: verificacao concluida; tela de login/registro aberta."));
 }
 
 void UMistLandGameInstance::HideFrontEnd()
@@ -479,6 +562,13 @@ void UMistLandGameInstance::EnterWorldForDevelopment()
         return;
     }
 
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate)
+    {
+        UE_LOG(LogTemp, Warning,
+            TEXT("MistLand Boot: atualizacoes nao verificadas; acesso de desenvolvimento indisponivel."));
+        return;
+    }
+
     // Explicit local developer-only travel. Not account authentication.
     HideFrontEnd();
     UE_LOG(LogTemp, Display, TEXT("MistLand Boot: abrindo mundo local em modo desenvolvimento."));
@@ -497,6 +587,11 @@ void UMistLandGameInstance::SetUpdateStatus(
         UpdateStatusWidget->SetText(FText::FromString(UpdateStatusMessage));
     }
     UE_LOG(LogTemp, Display, TEXT("MistLand Update: %s"), *Message);
+
+    if (NewStatus == EMistLandUpdateStatus::UpToDate)
+    {
+        ShowAccountFrontEnd();
+    }
 }
 
 void UMistLandGameInstance::CancelUpdateCheck()

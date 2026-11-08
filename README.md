@@ -103,3 +103,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C35 FIX — Recuperação de URL da API de atualização
 [C35 FIX](docs/MISTLAND_C35_FIX_URL_INI.md): quando `GGameIni` do Editor não tiver as configurações puxadas do Git, usar `127.0.0.1` apenas em build não-Shipping e registrar avisos; Shipping exige configuração real. Verificação de versões pela API continua obrigatória.
+
+## C36 — Tela de atualização separada do login/registro
+[C36 — duas telas de boot](docs/MISTLAND_C36_TELAS_SEPARADAS.md): Entry exibe só atualização; quando site confirma `UpToDate`, troca automaticamente para uma tela independente de login/registro (ainda não integrada ao backend). Em erro, permanece na atualização. Gameplay e servidor preservados.

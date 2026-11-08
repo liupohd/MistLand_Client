@@ -99,6 +99,7 @@ private:
 
     void RefreshFrontEndForWorld(UWorld* World);
     void ShowFrontEnd();
+    void ShowAccountFrontEnd();
     void HideFrontEnd();
     void BeginUpdateCheck();
     void CancelUpdateCheck();
