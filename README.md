@@ -115,3 +115,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C39 — Contas do site conectadas ao Login/Cadastro Unreal
 [C39 — formulários reais via PHP/MySQL](docs/MISTLAND_C39_ACCOUNT_HTTP.md): registro HTTP POST e autenticação web no site C03, tratamento de erros, sessão web somente em memória. Sem login fake nem acesso ao WorldServer antes de autenticação própria do LoginServer.
+
+## C40 — Auditoria do fluxo original de seleção/criação de personagens
+[C40 — análise dos Lua e prefabs originais](docs/MISTLAND_C40_AUDITORIA_PERSONAGENS_LEGADO.md): fluxos SC RoleList/Create/Enter, UI de seleção 3D com 3 slots, criação com 8 classes/sexo independente, e diferenças da adaptação Server2 (DEV:1001 não migrar). Checkpoint documental, sem alterar gameplay.
