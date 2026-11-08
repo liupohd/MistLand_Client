@@ -59,21 +59,31 @@ void UMistLandLocomotionAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
     MistLandDodgeDirection = Explorer->GetDodgeDirectionForAnimation();
 
     const int32 DodgeSequence = Explorer->GetDodgeSequenceForAnimation();
-    if (bMistLandIsDodging && DodgeSequence != LastPlayedDodgeSequence)
+    if (DodgeSequence != 0 && DodgeSequence != LastPlayedDodgeSequence)
     {
-        // Both the move direction and the counter came from one replicated
-        // server cue. If the cue arrives after the travel flag, it still
-        // fires exactly once when the two are available in this frame.
-        TryPlayDirectionalDodgeMontage();
-        LastPlayedDodgeSequence = DodgeSequence;
+        const float CueAge = Explorer->GetDodgeCueAgeSeconds();
+        if (CueAge >= 0.0f)
+        {
+            // React to each server-accepted dodge, not the short, separately
+            // replicated movement flag (which may have ended in transit).
+            if (CueAge <= MaxDodgeMontageCueAge)
+            {
+                TryPlayDirectionalDodgeMontage(
+                    Explorer->GetDodgeCueDirectionForAnimation(), CueAge);
+            }
+            // Consume even stale cues so joining a world does not play old
+            // dodges later. No montage is retriggered each animation tick.
+            LastPlayedDodgeSequence = DodgeSequence;
+        }
     }
 }
 
-void UMistLandLocomotionAnimInstance::TryPlayDirectionalDodgeMontage()
+void UMistLandLocomotionAnimInstance::TryPlayDirectionalDodgeMontage(
+    const FVector2D& CueDirection, float CueAgeSeconds)
 {
     UAnimMontage* SelectedMontage = nullptr;
-    const float Forward = MistLandDodgeDirection.X;
-    const float Right = MistLandDodgeDirection.Y;
+    const float Forward = CueDirection.X;
+    const float Right = CueDirection.Y;
 
     // Diagonal movement is unchanged; choose the montage from the
     // server-captured launch direction, not current replicated velocity.
@@ -101,7 +111,15 @@ void UMistLandLocomotionAnimInstance::TryPlayDirectionalDodgeMontage()
         return;
     }
 
+    // Start at the elapsed animation position to align remote players.
+    // If the montage has already finished, do not play it from the start.
+    const float StartPosition = CueAgeSeconds * DodgeMontagePlayRate;
+    if (StartPosition >= SelectedMontage->GetPlayLength() - KINDA_SMALL_NUMBER)
+    {
+        return;
+    }
+
     // Montage Slot must be wired to Output Pose in the corresponding AnimBP.
     Montage_Play(SelectedMontage, DodgeMontagePlayRate,
-        EMontagePlayReturnType::MontageLength, 0.0f, false);
+        EMontagePlayReturnType::MontageLength, StartPosition, false);
 }

@@ -11,6 +11,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
+#include "GameFramework/GameStateBase.h"
 #include "Kismet/GameplayStatics.h"
 
 AMistLandExplorerCharacter::AMistLandExplorerCharacter()
@@ -454,12 +455,21 @@ void AMistLandExplorerCharacter::PerformDodgeOnServer(const FVector& DesiredWorl
         FVector::DotProduct(GetActorForwardVector(), Direction),
         FVector::DotProduct(GetActorRightVector(), Direction));
     DodgeAnimationCue.LocalDirection = LocalDodgeDirection.GetSafeNormal();
+    // Stamp the server-authoritative event, not the client's receipt time.
+    const AGameStateBase* ServerGameState =
+        GetWorld()->GetGameState<AGameStateBase>();
+    DodgeAnimationCue.ServerStartTimeSeconds = ServerGameState
+        ? static_cast<float>(ServerGameState->GetServerWorldTimeSeconds())
+        : GetWorld()->GetTimeSeconds();
     ++DodgeAnimationCue.Sequence;
 
     bDodgeTravelActive = true;
     DodgeTravelEndTime = Now + DodgeTravelDuration;
     ApplyDodgeMovementSettings();
     LaunchCharacter(Direction * DodgeImpulse, true, false);
+    // Prioritize the brief visual event for replication. It remains a
+    // property and does not add an unreliable multicast or a combat RPC.
+    ForceNetUpdate();
 }
 
 void AMistLandExplorerCharacter::OnRep_DodgeTravel()
@@ -517,6 +527,28 @@ FVector2D AMistLandExplorerCharacter::GetDodgeDirectionForAnimation() const
     return bDodgeTravelActive
         ? DodgeAnimationCue.LocalDirection
         : FVector2D::ZeroVector;
+}
+
+float AMistLandExplorerCharacter::GetDodgeCueAgeSeconds() const
+{
+    if (DodgeAnimationCue.Sequence == 0 ||
+        DodgeAnimationCue.ServerStartTimeSeconds < 0.0f || !GetWorld())
+    {
+        return -1.0f;
+    }
+
+    // GameStateBase exposes a synchronized server clock on clients.
+    // Do not guess elapsed time from the local frame or the movement flag.
+    const AGameStateBase* GameState =
+        GetWorld()->GetGameState<AGameStateBase>();
+    if (!GameState)
+    {
+        return -1.0f; // Wait for GameState instead of playing a stale cue.
+    }
+
+    return FMath::Max(0.0f,
+        static_cast<float>(GameState->GetServerWorldTimeSeconds()) -
+            DodgeAnimationCue.ServerStartTimeSeconds);
 }
 
 float AMistLandExplorerCharacter::GetStaminaFraction() const

@@ -21,11 +21,15 @@ struct FMistLandDodgeAnimationCue
     GENERATED_BODY()
 
     UPROPERTY()
-    uint16 Sequence = 0;
+    uint32 Sequence = 0;
 
     /** Server-observed launch direction in the character's local XY plane. */
     UPROPERTY()
     FVector2D LocalDirection = FVector2D(1.0f, 0.0f);
+
+    /** Server-synchronized timestamp; negative until a dodge is accepted. */
+    UPROPERTY()
+    float ServerStartTimeSeconds = -1.0f;
 };
 
 /**
@@ -127,6 +131,19 @@ public:
     {
         return static_cast<int32>(DodgeAnimationCue.Sequence);
     }
+
+    /** Stable direction of the latest accepted dodge even after travel ends. */
+    UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
+    FVector2D GetDodgeCueDirectionForAnimation() const
+    {
+        return DodgeAnimationCue.LocalDirection;
+    }
+
+    /** Seconds since that dodge started on the synchronized server clock.
+     * Returns -1 while GameState clock is not yet available.
+     */
+    UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
+    float GetDodgeCueAgeSeconds() const;
 
 protected:
     /** Temporary visual defaults from the Unreal Third Person content pack.

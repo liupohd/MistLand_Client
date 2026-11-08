@@ -68,11 +68,19 @@ protected:
         meta = (ClampMin = "0.1", ClampMax = "3.0"))
     float DodgeMontagePlayRate = 1.0f;
 
+    /** Maximum age of a server cue that is still worth animating on arrival.
+     * This is cosmetic; movement and stamina never depend on it.
+     */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Animation|Dodge",
+        meta = (ClampMin = "0.1", ClampMax = "2.0"))
+    float MaxDodgeMontageCueAge = 0.75f;
+
 private:
     /** Prevent double playback even if the animation instance updates many
      * times during the same replicated dodge window.
      */
     int32 LastPlayedDodgeSequence = 0;
     void ResetLocomotionState();
-    void TryPlayDirectionalDodgeMontage();
+    void TryPlayDirectionalDodgeMontage(
+        const FVector2D& CueDirection, float CueAgeSeconds);
 };

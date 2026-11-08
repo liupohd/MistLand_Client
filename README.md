@@ -64,3 +64,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C23 — Cue de animação de esquiva sincronizado
 [C23 — direção fixa e sequência da esquiva validada pelo servidor](docs/MISTLAND_C23_DODGE_ANIMATION_SYNC.md): repassa direção e contador juntos aos clientes para escolher a animação correta exatamente uma vez, sem depender da velocidade de um frame anterior. Mantém C18/C20/C21 e o fallback do Manny.
+
+## C24 — Montages de esquiva tolerantes a latência
+[C24 — relógio do GameState, cue com timestamp e alinhamento de Montage](docs/MISTLAND_C24_ANIM_DODGE_LATENCY.md): reprodução visual baseada no sinal autoritativo, mesmo se a janela replicada de movimento já terminou; ignora sinais velhos e inicia o clipe no ponto correto. Distância, zoom, direção e fallback Manny preservados.
