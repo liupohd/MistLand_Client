@@ -36,3 +36,21 @@ A atualização de código no **site `liupohd/htdocs`, C05**, exige aplicar a mi
 6. Sair/Trocar conta: token removido e login manual exibido na próxima inicialização.
 
 **A execução local e a compilação UE5.8 do C42 ainda precisam de confirmação.**
+
+## C42 FIX — Erro Live Coding LNK2019 de WinCred (08/11/2026)
+
+O usuário confirmou que os 11 arquivos C++ **compilaram**, mas a etapa posterior de **linkedição do patch Live Coding** falhou em `__imp_CredWriteW`, `__imp_CredReadW`, `__imp_CredDeleteW`, `__imp_CredFree` (LNK2019/LNK1120). Os avisos `C4996` sobre `GetMovementBase` vêm de `Character.h` da Unreal 5.8 e não impedem o link.
+
+**Correção aplicada:** a implementação de `MistLandRememberMe.cpp` passou a usar `FPlatformProcess::GetDllHandle("Advapi32.dll")` e `FPlatformProcess::GetDllExport` para carregar as quatro funções por ponteiros tipados `WINAPI`; as chamadas diretas de `Cred*W` foram removidas. Se a DLL ou alguma função estiver indisponível, os métodos falham de forma fechada (não salva/recupera a credencial e pede login manual). A biblioteca `Advapi32.lib` deixou de ser requisito de link e sua entrada foi removida do `Build.cs`.
+
+Assim, o objeto compilado **não precisa dos quatro símbolos `__imp_Cred*`**, inclusive durante os patches de Live Coding. Continua sendo a API oficial do Gerenciador de Credenciais do Windows; a senha nunca é persistida, somente a credencial refresh da conta.
+
+### Como validar localmente
+
+1. GitHub Desktop: Pull da main do cliente MistLand.
+2. Feche **completamente** o Unreal Editor (incluindo qualquer sessão Live Coding). Reabra o projeto para recarregar `Build.cs`.
+3. Compile e inicie Play no Entry. Confirme que não há LNK2019/LNK1120 de `Cred*`.
+4. Login manual com **Manter conectado**; fechar e reabrir o game; após o loading deve restaurar a sessão via API do site C05.
+5. Se recompilar com Live Coding novamente, o patch não deve depender da import library `Advapi32.lib`.
+
+**Status:** correção publicada após revisão estática. **Sem compilação/linkedição executadas nesta sessão** — a confirmação final depende do build na Unreal local.

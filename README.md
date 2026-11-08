@@ -124,3 +124,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C42 — Login automático protegido no Windows
 [C42 — sessão renovável após o loading](docs/MISTLAND_C42_AUTOLOGIN_WINDOWS.md): suporte ao site C05 (30 dias e rotation), armazenamento no Windows Credential Manager, checkbox Manter conectado, recuperar sessão após verificar atualização, trocar conta/logout. Inclui correção C41 fatal C1083. LoginServer/gameplay sem alteração.
+
+## C42 FIX — Live Coding WinCred sem LNK2019
+[C42 FIX — correção das referências ao WinCred](docs/MISTLAND_C42_AUTOLOGIN_WINDOWS.md): funções CredWriteW/CredReadW/CredDeleteW/CredFree resolvidas dinamicamente via Advapi32.dll, sem símbolos externos no linker de patches Live Coding. Exige Pull e reiniciar Editor para atualizar Build.cs.

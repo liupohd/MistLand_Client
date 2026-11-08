@@ -1,6 +1,7 @@
 #include "MistLandRememberMe.h"
 
 #include "Misc/Crc.h"
+#include "HAL/PlatformProcess.h"
 
 #if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
@@ -9,6 +10,56 @@
 
 namespace
 {
+#if PLATFORM_WINDOWS
+/**
+ * Live Coding hot-reload patches do not necessarily receive the external
+ * system library list from module rules. Resolve these Win32 exports at
+ * runtime so the object has no __imp_Cred* link dependencies at all.
+ */
+struct FWindowsCredentialApi
+{
+    using FWrite = BOOL (WINAPI *)(PCREDENTIALW, DWORD);
+    using FRead = BOOL (WINAPI *)(LPCWSTR, DWORD, DWORD, PCREDENTIALW*);
+    using FDelete = BOOL (WINAPI *)(LPCWSTR, DWORD, DWORD);
+    using FFree = VOID (WINAPI *)(PVOID);
+
+    void* DllHandle = nullptr;
+    FWrite Write = nullptr;
+    FRead Read = nullptr;
+    FDelete Delete = nullptr;
+    FFree Free = nullptr;
+
+    FWindowsCredentialApi()
+    {
+        DllHandle = FPlatformProcess::GetDllHandle(TEXT("Advapi32.dll"));
+        if (!DllHandle)
+        {
+            return;
+        }
+
+        Write = reinterpret_cast<FWrite>(
+            FPlatformProcess::GetDllExport(DllHandle, TEXT("CredWriteW")));
+        Read = reinterpret_cast<FRead>(
+            FPlatformProcess::GetDllExport(DllHandle, TEXT("CredReadW")));
+        Delete = reinterpret_cast<FDelete>(
+            FPlatformProcess::GetDllExport(DllHandle, TEXT("CredDeleteW")));
+        Free = reinterpret_cast<FFree>(
+            FPlatformProcess::GetDllExport(DllHandle, TEXT("CredFree")));
+    }
+
+    bool IsAvailable() const
+    {
+        return Write && Read && Delete && Free;
+    }
+};
+
+const FWindowsCredentialApi& GetCredentialApi()
+{
+    static const FWindowsCredentialApi Api;
+    return Api;
+}
+#endif
+
 bool IsToken(const FString& Token)
 {
     if (Token.Len() != 64)
@@ -58,7 +109,8 @@ bool MistLandRememberMe::Save(
     Credential.CredentialBlob = Value.GetData();
     Credential.Persist = CRED_PERSIST_LOCAL_MACHINE;
 
-    return CredWriteW(&Credential, 0) != 0;
+    const FWindowsCredentialApi& Api = GetCredentialApi();
+    return Api.IsAvailable() && Api.Write(&Credential, 0) != 0;
 #else
     return false;
 #endif
@@ -73,8 +125,14 @@ FString MistLandRememberMe::Load(const FString& AccountApiUrl)
     }
 
     const FString Key = MakeCredentialTarget(AccountApiUrl);
+    const FWindowsCredentialApi& Api = GetCredentialApi();
+    if (!Api.IsAvailable())
+    {
+        return FString();
+    }
+
     PCREDENTIALW Credential = nullptr;
-    if (CredReadW(*Key, CRED_TYPE_GENERIC, 0, &Credential) == 0 ||
+    if (Api.Read(*Key, CRED_TYPE_GENERIC, 0, &Credential) == 0 ||
         Credential == nullptr)
     {
         return FString();
@@ -91,7 +149,7 @@ FString MistLandRememberMe::Load(const FString& AccountApiUrl)
         }
     }
 
-    CredFree(Credential);
+    Api.Free(Credential);
     return IsToken(Token) ? Token : FString();
 #else
     return FString();
@@ -104,7 +162,11 @@ void MistLandRememberMe::Forget(const FString& AccountApiUrl)
     if (!AccountApiUrl.IsEmpty())
     {
         const FString Key = MakeCredentialTarget(AccountApiUrl);
-        CredDeleteW(*Key, CRED_TYPE_GENERIC, 0);
+        const FWindowsCredentialApi& Api = GetCredentialApi();
+        if (Api.IsAvailable())
+        {
+            Api.Delete(*Key, CRED_TYPE_GENERIC, 0);
+        }
     }
 #endif
 }

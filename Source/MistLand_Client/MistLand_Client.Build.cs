@@ -12,11 +12,8 @@ public class MistLand_Client : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "Sockets", "Networking", "MoviePlayer", "Slate", "SlateCore", "HTTP", "Json" });
 
-		// Windows Credential Manager stores only the refresh credential.
-		if (Target.Platform == UnrealTargetPlatform.Win64)
-		{
-			PublicSystemLibraries.Add("Advapi32.lib");
-		}
+		// Credential Manager symbols are resolved dynamically in
+		// MistLandRememberMe.cpp, including in Unreal Live Coding patches.
 
 		// Boot loading screen uses the native MoviePlayer with a pure Slate widget.
 		
