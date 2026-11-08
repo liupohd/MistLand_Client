@@ -58,3 +58,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C21 — Direção da esquiva e estado de animação
 [C21 — esquiva diagonal](docs/MISTLAND_C21_ESQUIVA_DIRECIONAL.md): Alt considera os dois eixos ativos (W+D/S+A/analógico) e, ao soltar os comandos, volta a esquivar para a frente da câmera; as animações podem ler o dodge já replicado e a direção local. Mantidos C18 e C20.
+
+## C22 — Integração do Animation Blueprint do Manny
+[C22 — dados nativos de locomoção e quatro Montages opcionais](docs/MISTLAND_C22_ANIMACAO_COMBATE.md): nova classe UAnimInstance lê velocidade, strafe, salto e dodge já existentes; um AnimBP local pode ser duplicado/reparentado para usá-la. Sem .uasset personalizado, permanece o ABP_Unarmed original. C18/C20/C21 preservados.

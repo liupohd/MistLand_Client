@@ -19,8 +19,10 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
     // Soft references keep the class compilable even before those assets are added.
     PreviewCharacterMesh = TSoftObjectPtr<USkeletalMesh>(
         FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple")));
+    // An optional MistLand AnimBP; without it the Manny ABP still works.
     PreviewCharacterAnimClass = TSoftClassPtr<UAnimInstance>(
-        FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C")));
+        FSoftObjectPath(TEXT(
+            "/Game/MistLand/Animations/ABP_MistLand_Locomotion.ABP_MistLand_Locomotion_C")));
 
     PrimaryActorTick.bCanEverTick = true;
     bReplicates = true;
@@ -133,20 +135,30 @@ void AMistLandExplorerCharacter::BeginPlay()
         }
         else
         {
-            // Older Third Person packs use ABP_Manny under Animations.
-            // Keep a fallback for legacy installations.
-            UClass* LegacyAnimClass = TSoftClassPtr<UAnimInstance>(
+            // Preserve the current Manny when no custom AnimBP exists.
+            UClass* DefaultAnimClass = TSoftClassPtr<UAnimInstance>(
                 FSoftObjectPath(TEXT(
-                    "/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C"))
+                    "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C"))
                 ).LoadSynchronous();
-            if (LegacyAnimClass)
+            if (DefaultAnimClass)
             {
-                CharacterMeshComponent->SetAnimInstanceClass(LegacyAnimClass);
+                CharacterMeshComponent->SetAnimInstanceClass(DefaultAnimClass);
             }
             else
             {
-                UE_LOG(LogTemp, Warning,
-                    TEXT("MistLand: ABP_Unarmed/ABP_Manny nao encontrado. Verifique Anims/Unarmed."));
+                UClass* LegacyAnimClass = TSoftClassPtr<UAnimInstance>(
+                    FSoftObjectPath(TEXT(
+                        "/Game/Characters/Mannequins/Animations/ABP_Manny.ABP_Manny_C"))
+                    ).LoadSynchronous();
+                if (LegacyAnimClass)
+                {
+                    CharacterMeshComponent->SetAnimInstanceClass(LegacyAnimClass);
+                }
+                else
+                {
+                    UE_LOG(LogTemp, Warning,
+                        TEXT("MistLand: nenhuma AnimBP do Manny encontrada."));
+                }
             }
         }
     }
