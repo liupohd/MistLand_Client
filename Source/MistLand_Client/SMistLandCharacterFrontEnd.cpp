@@ -452,7 +452,10 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::MakeSlider(
         + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 13)
         [
             SNew(SSlider)
-            .Value(Sliders.FindRef(Key))
+            .Value_Lambda([this, Key]()
+            {
+                return Sliders.FindRef(Key);
+            })
             .OnValueChanged_Lambda([this, Key](float Value)
             {
                 Sliders.Add(Key, FMath::Clamp(Value, 0.0f, 1.0f));
