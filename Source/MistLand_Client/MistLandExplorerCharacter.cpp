@@ -448,6 +448,14 @@ void AMistLandExplorerCharacter::PerformDodgeOnServer(const FVector& DesiredWorl
     // temporary braking profile, CharacterMovement decelerates the launch
     // almost immediately on flat ground; simply raising the impulse is not
     // sufficient to extend the dodge consistently.
+    // Write a stable animation cue from the server-accepted launch vector.
+    // A client must not infer its montage from the previous frame's speed.
+    const FVector2D LocalDodgeDirection(
+        FVector::DotProduct(GetActorForwardVector(), Direction),
+        FVector::DotProduct(GetActorRightVector(), Direction));
+    DodgeAnimationCue.LocalDirection = LocalDodgeDirection.GetSafeNormal();
+    ++DodgeAnimationCue.Sequence;
+
     bDodgeTravelActive = true;
     DodgeTravelEndTime = Now + DodgeTravelDuration;
     ApplyDodgeMovementSettings();
@@ -504,22 +512,11 @@ float AMistLandExplorerCharacter::GetHorizontalSpeedForAnimation() const
 
 FVector2D AMistLandExplorerCharacter::GetDodgeDirectionForAnimation() const
 {
-    // Animation state is derived from the real replicated dodge window and
-    // simulated velocity. Input direction is never assumed authoritative.
-    if (!bDodgeTravelActive)
-    {
-        return FVector2D::ZeroVector;
-    }
-
-    const FVector TravelDirection = GetVelocity().GetSafeNormal2D();
-    if (TravelDirection.IsNearlyZero())
-    {
-        return FVector2D::ZeroVector;
-    }
-
-    return FVector2D(
-        FVector::DotProduct(GetActorForwardVector(), TravelDirection),
-        FVector::DotProduct(GetActorRightVector(), TravelDirection));
+    // Recorded when the authoritative dodge starts, not re-evaluated from
+    // changing velocity or actor yaw during the 0.26s travel window.
+    return bDodgeTravelActive
+        ? DodgeAnimationCue.LocalDirection
+        : FVector2D::ZeroVector;
 }
 
 float AMistLandExplorerCharacter::GetStaminaFraction() const
@@ -537,6 +534,7 @@ void AMistLandExplorerCharacter::GetLifetimeReplicatedProps(
     DOREPLIFETIME(AMistLandExplorerCharacter, bIsSprinting);
     DOREPLIFETIME(AMistLandExplorerCharacter, bCombatStrafing);
     DOREPLIFETIME(AMistLandExplorerCharacter, bDodgeTravelActive);
+    DOREPLIFETIME(AMistLandExplorerCharacter, DodgeAnimationCue);
 }
 
 AActor* AMistLandExplorerCharacter::GetLockedCombatTarget() const

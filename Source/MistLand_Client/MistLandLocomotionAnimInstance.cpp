@@ -22,7 +22,7 @@ void UMistLandLocomotionAnimInstance::ResetLocomotionState()
     bMistLandIsCombatStrafing = false;
     bMistLandIsDodging = false;
     MistLandDodgeDirection = FVector2D::ZeroVector;
-    bPlayedDodgeMontageThisTravel = false;
+    LastPlayedDodgeSequence = 0;
 }
 
 void UMistLandLocomotionAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
@@ -58,15 +58,14 @@ void UMistLandLocomotionAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
     bMistLandIsDodging = Explorer->IsDodgingForAnimation();
     MistLandDodgeDirection = Explorer->GetDodgeDirectionForAnimation();
 
-    if (bMistLandIsDodging && !bPlayedDodgeMontageThisTravel)
+    const int32 DodgeSequence = Explorer->GetDodgeSequenceForAnimation();
+    if (bMistLandIsDodging && DodgeSequence != LastPlayedDodgeSequence)
     {
-        // Run once per server-authorized dodge, not every animation tick.
+        // Both the move direction and the counter came from one replicated
+        // server cue. If the cue arrives after the travel flag, it still
+        // fires exactly once when the two are available in this frame.
         TryPlayDirectionalDodgeMontage();
-        bPlayedDodgeMontageThisTravel = true;
-    }
-    else if (!bMistLandIsDodging)
-    {
-        bPlayedDodgeMontageThisTravel = false;
+        LastPlayedDodgeSequence = DodgeSequence;
     }
 }
 
@@ -76,7 +75,8 @@ void UMistLandLocomotionAnimInstance::TryPlayDirectionalDodgeMontage()
     const float Forward = MistLandDodgeDirection.X;
     const float Right = MistLandDodgeDirection.Y;
 
-    // Diagonal movement is unchanged; pick the dominant visual direction.
+    // Diagonal movement is unchanged; choose the montage from the
+    // server-captured launch direction, not current replicated velocity.
     if (FMath::Abs(Right) > FMath::Abs(Forward))
     {
         SelectedMontage = Right >= 0.0f

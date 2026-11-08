@@ -69,7 +69,10 @@ protected:
     float DodgeMontagePlayRate = 1.0f;
 
 private:
-    bool bPlayedDodgeMontageThisTravel = false;
+    /** Prevent double playback even if the animation instance updates many
+     * times during the same replicated dodge window.
+     */
+    int32 LastPlayedDodgeSequence = 0;
     void ResetLocomotionState();
     void TryPlayDirectionalDodgeMontage();
 };

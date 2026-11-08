@@ -11,6 +11,23 @@ class USkeletalMesh;
 class UAnimInstance;
 class AActor;
 
+/** Cosmetic animation signal, emitted only after server accepts the dodge.
+ * Replicated together so direction and sequence cannot belong to different
+ * actions when a client's animation thread observes them.
+ */
+USTRUCT()
+struct FMistLandDodgeAnimationCue
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    uint16 Sequence = 0;
+
+    /** Server-observed launch direction in the character's local XY plane. */
+    UPROPERTY()
+    FVector2D LocalDirection = FVector2D(1.0f, 0.0f);
+};
+
 /**
  * Native exploration character used by the real MistLand world.
  * ACharacterMovementComponent owns standard predicted walking and jumping.
@@ -96,9 +113,20 @@ public:
     UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
     bool IsDodgingForAnimation() const { return bDodgeTravelActive; }
 
-    /** Dodge travel direction relative to actor: X forward, Y right. */
+    /** Accepted dodge launch direction relative to actor at cast time:
+     * X forward, Y right. Does NOT follow subsequent velocity drift.
+     */
     UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
     FVector2D GetDodgeDirectionForAnimation() const;
+
+    /** Each accepted server dodge increments a sequence for AnimBP playback.
+     * This is only a cosmetic cue; it does not grant abilities or damage.
+     */
+    UFUNCTION(BlueprintPure, Category = "MistLand|Animation")
+    int32 GetDodgeSequenceForAnimation() const
+    {
+        return static_cast<int32>(DodgeAnimationCue.Sequence);
+    }
 
 protected:
     /** Temporary visual defaults from the Unreal Third Person content pack.
@@ -264,6 +292,12 @@ private:
     /** Server-owned active window; replicated for consistent movement settings. */
     UPROPERTY(ReplicatedUsing = OnRep_DodgeTravel)
     bool bDodgeTravelActive = false;
+
+    /** Sequence and launch direction are ONE replicated cosmetic payload.
+     * Do not use this client-visible state to validate abilities or hits.
+     */
+    UPROPERTY(Replicated)
+    FMistLandDodgeAnimationCue DodgeAnimationCue;
 
     /** Cached movement values so a future avatar/Blueprint keeps its profile. */
     bool bDodgeMovementDefaultsCaptured = false;

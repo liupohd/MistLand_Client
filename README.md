@@ -61,3 +61,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C22 — Integração do Animation Blueprint do Manny
 [C22 — dados nativos de locomoção e quatro Montages opcionais](docs/MISTLAND_C22_ANIMACAO_COMBATE.md): nova classe UAnimInstance lê velocidade, strafe, salto e dodge já existentes; um AnimBP local pode ser duplicado/reparentado para usá-la. Sem .uasset personalizado, permanece o ABP_Unarmed original. C18/C20/C21 preservados.
+
+## C23 — Cue de animação de esquiva sincronizado
+[C23 — direção fixa e sequência da esquiva validada pelo servidor](docs/MISTLAND_C23_DODGE_ANIMATION_SYNC.md): repassa direção e contador juntos aos clientes para escolher a animação correta exatamente uma vez, sem depender da velocidade de um frame anterior. Mantém C18/C20/C21 e o fallback do Manny.
