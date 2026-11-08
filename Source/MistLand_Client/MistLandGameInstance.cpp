@@ -1234,7 +1234,14 @@ void UMistLandGameInstance::ProcessAccountResponse(
     else if (HttpCode == 409) Message = TEXT("Nao foi possivel cadastrar com esses dados.");
     else if (HttpCode == 422) Message = TEXT("Verifique os campos do formulario.");
     else if (HttpCode == 429) Message = TEXT("Muitas tentativas. Tente novamente em alguns minutos.");
-    else if (HttpCode == 503) Message = TEXT("Servidor de contas indisponivel. Verifique MySQL e configuracao.");
+    else if (HttpCode == 503 && Code == TEXT("auth_migration_required"))
+        Message = TEXT("Banco de login automatico incompleto: importe sql/migrations/003_auth_refresh.sql no mistland_auth.");
+    else if (HttpCode == 503 && Code == TEXT("auth_database_misconfigured"))
+        Message = TEXT("API conectada ao banco errado. Use mistland_auth em accounts.local.php.");
+    else if (HttpCode == 503 && Code == TEXT("database_not_configured"))
+        Message = TEXT("Configure a conexao MySQL em api/mistland/accounts.local.php.");
+    else if (HttpCode == 503)
+        Message = TEXT("Servidor de contas indisponivel. Verifique MySQL e a configuracao PHP.");
     else if (HttpCode == 403) Message = TEXT("Conexao segura HTTPS necessaria.");
     else if (HttpCode == 404) Message = TEXT("API de contas nao encontrada no site.");
     Feedback->SetText(FText::FromString(Message));
