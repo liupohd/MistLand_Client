@@ -187,11 +187,11 @@ void AMistLandWorldGameMode::MaintainWorldRegistration()
         return;
     }
 
-    const FString Command = FString::Printf(
-        bWorldRegistered
-            ? TEXT("HEARTBEAT %s %d %s")
-            : TEXT("READY %s %d %s"),
-        *InstanceId, InstancePort, *InstanceToken);
+    const FString Command = bWorldRegistered
+        ? FString::Printf(TEXT("HEARTBEAT %s %d %s"),
+            *InstanceId, InstancePort, *InstanceToken)
+        : FString::Printf(TEXT("READY %s %d %s"),
+            *InstanceId, InstancePort, *InstanceToken);
 
     const bool bConfirmed = SendInstanceManagerCommand(
         Command, bWorldRegistered ? TEXT("HEARTBEAT_ACK") : TEXT("READY_ACK"));
