@@ -170,6 +170,9 @@ void UMistLandGameInstance::Shutdown()
     CancelCharacterRequest();
     ConfirmedCharacterIds.Reset();
     ActiveDevelopmentRoleId.Empty();
+    ActiveDevelopmentCharacterName.Empty();
+    ActiveDevelopmentCharacterLevel = 0;
+    PendingDevelopmentRoleId.Empty();
     bDevelopmentTravelQueued = false;
 #endif
     WebSessionToken.Empty();
@@ -307,7 +310,8 @@ void UMistLandGameInstance::HandlePostLoadMap(UWorld* LoadedWorld)
             TEXT("MistLand_World") && !ActiveDevelopmentRoleId.IsEmpty())
     {
         UE_LOG(LogTemp, Display,
-            TEXT("MistLand Characters: mundo local carregado para role_id %s."),
+            TEXT("MistLand Characters: mundo local carregado para %s, nivel %d (role_id %s; DEV local)."),
+            *ActiveDevelopmentCharacterName, ActiveDevelopmentCharacterLevel,
             *ActiveDevelopmentRoleId);
     }
 #endif
@@ -559,6 +563,9 @@ void UMistLandGameInstance::ShowCharacterSelectionPreview()
     ReplaceFrontEndScreen(Screen);
     ConfirmedCharacterIds.Reset();
     ActiveDevelopmentRoleId.Empty();
+    ActiveDevelopmentCharacterName.Empty();
+    ActiveDevelopmentCharacterLevel = 0;
+    PendingDevelopmentRoleId.Empty();
     RequestCharacterList();
     UE_LOG(LogTemp, Display,
         TEXT("MistLand Characters: solicitando personagens persistidos da conta."));
@@ -621,6 +628,7 @@ void UMistLandGameInstance::CancelCharacterRequest()
         CharacterRequest->CancelRequest();
         CharacterRequest.Reset();
     }
+    PendingDevelopmentRoleId.Empty();
 }
 
 void UMistLandGameInstance::RequestCharacterList()
@@ -630,7 +638,7 @@ void UMistLandGameInstance::RequestCharacterList()
         return;
     }
     TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
-    SendCharacterRequest(false, Body);
+    SendCharacterRequest(ECharacterRequestKind::List, Body);
 }
 
 void UMistLandGameInstance::CreateTestCharacter(
@@ -649,7 +657,7 @@ void UMistLandGameInstance::CreateTestCharacter(
     Body->SetStringField(TEXT("name"), Name);
     Body->SetNumberField(TEXT("class_id"), ClassId);
     Body->SetNumberField(TEXT("body_type"), BodyType);
-    SendCharacterRequest(true, Body);
+    SendCharacterRequest(ECharacterRequestKind::Create, Body);
 }
 
 void UMistLandGameInstance::EnterSelectedTestWorld(const FString& RoleId)
@@ -681,28 +689,35 @@ void UMistLandGameInstance::EnterSelectedTestWorld(const FString& RoleId)
         return;
     }
 
-    if (bDevelopmentTravelQueued)
+    if (bDevelopmentTravelQueued || !PendingDevelopmentRoleId.IsEmpty())
     {
         return;
     }
-
-    ActiveDevelopmentRoleId = RoleId;
-    bDevelopmentTravelQueued = true;
-    if (CharacterFrontEnd.IsValid())
+    if (CharacterRequest.IsValid())
     {
         CharacterFrontEnd->SetServiceStatus(
-            TEXT("Entrando no MistLand_World com Manny..."));
+            TEXT("Aguarde a consulta atual antes de entrar."));
+        return;
+    }
+    if (UpdateStatus != EMistLandUpdateStatus::UpToDate)
+    {
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("Verificacao de atualizacoes ainda nao concluida."));
+        return;
     }
 
-    // Avoid unloading the current map or releasing Slate widgets in the
-    // middle of their OnClicked callback. Travel on the next game tick.
-    World->GetTimerManager().SetTimerForNextTick(
-        FTimerDelegate::CreateUObject(
-            this, &UMistLandGameInstance::EnterWorldForDevelopment));
+    // Fresh ownership check through the authenticated web session.
+    // It cannot authorize joining the dedicated WorldServer.
+    PendingDevelopmentRoleId = RoleId;
+    CharacterFrontEnd->SetServiceStatus(
+        TEXT("Confirmando personagem da conta no banco do jogo..."));
+    TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+    Body->SetStringField(TEXT("role_id"), RoleId);
+    SendCharacterRequest(ECharacterRequestKind::Select, Body);
 }
 
 void UMistLandGameInstance::SendCharacterRequest(
-    bool bCreate, const TSharedRef<FJsonObject>& Body)
+    ECharacterRequestKind Kind, const TSharedRef<FJsonObject>& Body)
 {
     UWorld* World = GetWorld();
     if (!World || IsRunningDedicatedServer() ||
@@ -711,6 +726,10 @@ void UMistLandGameInstance::SendCharacterRequest(
         UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry") ||
         WebSessionToken.Len() != 64 || !CharacterFrontEnd.IsValid())
     {
+        if (Kind == ECharacterRequestKind::Select)
+        {
+            PendingDevelopmentRoleId.Empty();
+        }
         return;
     }
     if (CharacterRequest.IsValid())
@@ -741,7 +760,9 @@ void UMistLandGameInstance::SendCharacterRequest(
     TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request =
         FHttpModule::Get().CreateRequest();
     Request->SetURL(Url + (Url.Contains(TEXT("?")) ? TEXT("&") : TEXT("?")) +
-        (bCreate ? TEXT("action=create") : TEXT("action=list")));
+        (Kind == ECharacterRequestKind::Create ? TEXT("action=create") :
+         Kind == ECharacterRequestKind::Select ? TEXT("action=select") :
+         TEXT("action=list")));
     Request->SetVerb(TEXT("POST"));
     Request->SetHeader(TEXT("Content-Type"), TEXT("application/json; charset=utf-8"));
     Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
@@ -750,7 +771,7 @@ void UMistLandGameInstance::SendCharacterRequest(
 
     const TWeakObjectPtr<UMistLandGameInstance> WeakSelf(this);
     Request->OnProcessRequestComplete().BindLambda(
-        [WeakSelf, bCreate](FHttpRequestPtr Finished,
+        [WeakSelf, Kind](FHttpRequestPtr Finished,
                             FHttpResponsePtr Response, bool bSucceeded)
         {
             UMistLandGameInstance* Instance = WeakSelf.Get();
@@ -766,7 +787,7 @@ void UMistLandGameInstance::SendCharacterRequest(
                     ? Response->GetContentAsString() : FString();
             Instance->CharacterRequest.Reset();
             Instance->ProcessCharacterResponse(
-                bCreate, bSucceeded, Code, ResponseJson);
+                Kind, bSucceeded, Code, ResponseJson);
         });
 
     CharacterRequest = Request;
@@ -779,8 +800,14 @@ void UMistLandGameInstance::SendCharacterRequest(
 }
 
 void UMistLandGameInstance::ProcessCharacterResponse(
-    bool bCreate, bool bTransportOk, int32 HttpCode, const FString& Body)
+    ECharacterRequestKind Kind, bool bTransportOk, int32 HttpCode, const FString& Body)
 {
+    // Consume pending selection on every path, including HTTP/JSON failures.
+    const FString RequestedRoleId =
+        Kind == ECharacterRequestKind::Select
+            ? MoveTemp(PendingDevelopmentRoleId) : FString();
+    PendingDevelopmentRoleId.Empty();
+
     if (!CharacterFrontEnd.IsValid() ||
         WebSessionToken.Len() != 64 ||
         !GetWorld() ||
@@ -813,7 +840,8 @@ void UMistLandGameInstance::ProcessCharacterResponse(
         return;
     }
 
-    if (bCreate && HttpCode == 201 && bOk && Code == TEXT("created"))
+    if (Kind == ECharacterRequestKind::Create &&
+        HttpCode == 201 && bOk && Code == TEXT("created"))
     {
         CharacterFrontEnd->SetServiceStatus(
             TEXT("Personagem gravado no MySQL. Atualizando lista..."));
@@ -821,7 +849,8 @@ void UMistLandGameInstance::ProcessCharacterResponse(
         return;
     }
 
-    if (!bCreate && HttpCode == 200 && bOk && Code == TEXT("characters"))
+    if (Kind == ECharacterRequestKind::List &&
+        HttpCode == 200 && bOk && Code == TEXT("characters"))
     {
         int32 FreeSlots = 0;
         int32 UnlockedVip = 0;
@@ -886,6 +915,51 @@ void UMistLandGameInstance::ProcessCharacterResponse(
         return;
     }
 
+    if (Kind == ECharacterRequestKind::Select &&
+        HttpCode == 200 && bOk && Code == TEXT("selected"))
+    {
+        const TSharedPtr<FJsonObject>* Selected = nullptr;
+        FString ConfirmedId;
+        FString ConfirmedName;
+        int32 ConfirmedLevel = 0;
+        if (!Result->TryGetObjectField(TEXT("character"), Selected) ||
+            !Selected || !Selected->IsValid() ||
+            !(*Selected)->TryGetStringField(TEXT("role_id"), ConfirmedId) ||
+            !(*Selected)->TryGetStringField(TEXT("name"), ConfirmedName) ||
+            !(*Selected)->TryGetNumberField(TEXT("level"), ConfirmedLevel) ||
+            RequestedRoleId.IsEmpty() || RequestedRoleId != ConfirmedId ||
+            !ConfirmedCharacterIds.Contains(ConfirmedId) ||
+            ConfirmedName.IsEmpty() || ConfirmedName.Len() > 24 ||
+            ConfirmedLevel < 1 || bDevelopmentTravelQueued)
+        {
+            CharacterFrontEnd->SetServiceStatus(
+                TEXT("Confirmacao do personagem inconsistente. Recarregue a lista."));
+            return;
+        }
+        UWorld* World = GetWorld();
+        if (!World || World->GetNetMode() != NM_Standalone ||
+            UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry") ||
+            WebSessionToken.Len() != 64)
+        {
+            CharacterFrontEnd->SetServiceStatus(
+                TEXT("Entrada cancelada: sessao ou mundo local mudou."));
+            return;
+        }
+        ActiveDevelopmentRoleId = ConfirmedId;
+        ActiveDevelopmentCharacterName = ConfirmedName;
+        ActiveDevelopmentCharacterLevel = ConfirmedLevel;
+        bDevelopmentTravelQueued = true;
+        CharacterFrontEnd->SetServiceStatus(
+            FString::Printf(TEXT("Entrando com %s (Nivel %d) no mundo Manny..."),
+                *ConfirmedName, ConfirmedLevel));
+
+        // Travel outside the HTTP/Slate callback; never unload widgets here.
+        World->GetTimerManager().SetTimerForNextTick(
+            FTimerDelegate::CreateUObject(
+                this, &UMistLandGameInstance::EnterWorldForDevelopment));
+        return;
+    }
+
     FString Error = TEXT("Nao foi possivel concluir a operacao com personagens.");
     if (HttpCode == 401)
     {
@@ -912,6 +986,11 @@ void UMistLandGameInstance::ProcessCharacterResponse(
         Error = TEXT("Banco de login incorreto: accounts.local.php deve apontar para mistland_auth.");
     else if (HttpCode == 503)
         Error = TEXT("API de personagem falhou. Confirme SQL 002_characters e characters.local.php; clique em Recarregar.");
+    else if (HttpCode == 404 && Code == TEXT("character_not_found"))
+    {
+        Error = TEXT("Personagem removido ou nao pertence a esta conta. Recarregue a lista.");
+        ConfirmedCharacterIds.Reset();
+    }
     else if (HttpCode == 404)
         Error = TEXT("API character.php nao encontrada no site.");
     CharacterFrontEnd->SetServiceStatus(Error);
@@ -1357,6 +1436,9 @@ void UMistLandGameInstance::LogoutWebAccount()
     CancelCharacterRequest();
     ConfirmedCharacterIds.Reset();
     ActiveDevelopmentRoleId.Empty();
+    ActiveDevelopmentCharacterName.Empty();
+    ActiveDevelopmentCharacterLevel = 0;
+    PendingDevelopmentRoleId.Empty();
     bDevelopmentTravelQueued = false;
 #endif
     ShowLoginPage();

@@ -125,7 +125,11 @@ private:
 #if !UE_BUILD_SHIPPING
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> CharacterRequest;
     TSet<FString> ConfirmedCharacterIds;
+    enum class ECharacterRequestKind : uint8 { List, Create, Select };
+    FString PendingDevelopmentRoleId;
     FString ActiveDevelopmentRoleId;
+    FString ActiveDevelopmentCharacterName;
+    int32 ActiveDevelopmentCharacterLevel = 0;
     bool bDevelopmentTravelQueued = false;
 #endif
     // Enabled by default on Windows; user can uncheck it in Login.
@@ -151,9 +155,9 @@ private:
     void CreateTestCharacter(int32 Slot, const FString& Name,
                              int32 ClassId, int32 BodyType);
     void EnterSelectedTestWorld(const FString& RoleId);
-    void SendCharacterRequest(bool bCreate,
+    void SendCharacterRequest(ECharacterRequestKind Kind,
                               const TSharedRef<FJsonObject>& Body);
-    void ProcessCharacterResponse(bool bCreate, bool bTransportOk,
+    void ProcessCharacterResponse(ECharacterRequestKind Kind, bool bTransportOk,
                                   int32 HttpCode, const FString& Body);
     void CancelCharacterRequest();
     FString GetCharacterApiUrl() const;
