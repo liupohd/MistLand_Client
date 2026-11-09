@@ -10,6 +10,7 @@
 #include "Windows/WindowsHWrapper.h"
 #include <wincred.h>
 #include <wincrypt.h>
+#include <dpapi.h>
 #endif
 
 namespace
@@ -240,7 +241,9 @@ bool SaveEncryptedFallback(const FString& Url, const FString& Token)
 
     const FString Path = GetEncryptedFallbackPath(Url);
     IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
-    return FFileHelper::SaveArrayToFile(Encrypted, *Path);
+    return FFileHelper::SaveArrayToFile(
+        TArrayView64<const uint8>(Encrypted.GetData(), Encrypted.Num()),
+        *Path, &IFileManager::Get(), 0);
 }
 
 FString ReadEncryptedFallback(const FString& Url)
@@ -253,7 +256,7 @@ FString ReadEncryptedFallback(const FString& Url)
 
     TArray<uint8> Encrypted;
     if (!FFileHelper::LoadFileToArray(
-            Encrypted, *GetEncryptedFallbackPath(Url)) ||
+            Encrypted, *GetEncryptedFallbackPath(Url), 0) ||
         Encrypted.IsEmpty() || Encrypted.Num() > 4096)
     {
         return FString();
