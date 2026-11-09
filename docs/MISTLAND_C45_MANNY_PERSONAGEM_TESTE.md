@@ -52,3 +52,15 @@ Correções:
 - Sem personagens falsos, sem seeds mágicas, sem acesso ao WorldServer, sem mexer em MetaHuman e Manny.
 
 **Necessário no PC:** fazer Pull de `htdocs` (C06 FIX) e do cliente; verificar as tabelas em `mistland` e `characters.local.php`. A publicação do PHP no Git não instala nem configura o MySQL local. Fechar/reabrir UE5.8 e compilar. Se continuar 503, o novo texto indica a causa provável.
+
+## C46 — Entrada de personagem persistente no mundo local Manny
+
+A seleção mostrou `Test1` nível 1 Guerreiro, confirmando criação e listagem de personagens no banco. O botão `ENTRAR COM MANNY (DESENVOLVIMENTO)` precisava concluir uma viagem local ao mapa do mundo.
+
+- `EnterSelectedTestWorld` exige o `role_id` presente na lista real, token web ativo, world `Entry` e `NM_Standalone`. Agora mostra feedback na própria tela em caso de modo incorreto, em vez de retornar silenciosamente.
+- Após clicar, informa `Entrando no MistLand_World com Manny...` e agenda a mudança de mapa com `SetTimerForNextTick`. Não remove a UI Slate ou descarrega o mapa enquanto o callback do botão ainda está executando.
+- `EnterWorldForDevelopment` revalida os mesmos requisitos e chama `OpenLevel` com **`/Game/Maps/MistLand_World`**, caminho completo usado pelo projeto, em vez de somente `MistLand_World`.
+- Previne clique duplicado com `bDevelopmentTravelQueued`, limpa esse estado no logout e shutdown e escreve logs de tentativa/cancelamento/chegada sem exibir token.
+- **Somente build não-Shipping**, offline/Standalone; não concede admissão ao Dedicated WorldServer. Manny, mapa, gameplay, login, inventário, MySQL e MetaHuman pausado permanecem sem alteração.
+
+Para conferir: Pull, reiniciar Unreal Editor, compilar, dar Play no `Entry`, selecionar Test1 e clicar **ENTRAR COM MANNY (DESENVOLVIMENTO)**. Deve abrir `MistLand_World`, onde o GameMode atual spawna `AMistLandExplorerCharacter` (Manny), com `AMistLandPlayerController`. Se não abrir, consultar `Output Log` por `MistLand Characters` e `LogLoad`. Execução local e compilação ainda não verificadas pelo GitHub.

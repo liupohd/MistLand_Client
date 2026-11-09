@@ -15,6 +15,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
 #include "UObject/UObjectGlobals.h"
 #include "MoviePlayer.h"
 #include "Styling/CoreStyle.h"
@@ -169,6 +170,7 @@ void UMistLandGameInstance::Shutdown()
     CancelCharacterRequest();
     ConfirmedCharacterIds.Reset();
     ActiveDevelopmentRoleId.Empty();
+    bDevelopmentTravelQueued = false;
 #endif
     WebSessionToken.Empty();
     WebAccountName.Empty();
@@ -299,6 +301,15 @@ void UMistLandGameInstance::HandlePostLoadMap(UWorld* LoadedWorld)
     LoadedMapName = NewMapName;
     PendingMapName.Empty();
     SetBootPhase(EMistLandBootPhase::MapLoaded);
+#if !UE_BUILD_SHIPPING
+    if (UGameplayStatics::GetCurrentLevelName(LoadedWorld, true) ==
+            TEXT("MistLand_World") && !ActiveDevelopmentRoleId.IsEmpty())
+    {
+        UE_LOG(LogTemp, Display,
+            TEXT("MistLand Characters: mundo local carregado para role_id %s."),
+            *ActiveDevelopmentRoleId);
+    }
+#endif
     UE_LOG(LogTemp, Display, TEXT("MistLand Boot: map loaded: %s"),
         *LoadedMapName);
 
@@ -642,8 +653,8 @@ void UMistLandGameInstance::CreateTestCharacter(
 
 void UMistLandGameInstance::EnterSelectedTestWorld(const FString& RoleId)
 {
-    // No unsigned web token may grant production world admission. This is
-    // ONLY a local Standalone developer travel using the temporary Manny.
+    // Only an account-owned ID returned by the real game database may travel.
+    // This is local development, never native WorldServer authorization.
     if (WebSessionToken.IsEmpty() || RoleId.IsEmpty() ||
         !ConfirmedCharacterIds.Contains(RoleId))
     {
@@ -656,16 +667,37 @@ void UMistLandGameInstance::EnterSelectedTestWorld(const FString& RoleId)
     }
 
     UWorld* World = GetWorld();
-    if (!World || World->GetNetMode() != NM_Standalone)
+    if (!World || World->GetNetMode() != NM_Standalone ||
+        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry"))
+    {
+        UE_LOG(LogTemp, Warning,
+            TEXT("MistLand Characters: modo de entrada local invalido (Entry/Standalone)."));
+        if (CharacterFrontEnd.IsValid())
+        {
+            CharacterFrontEnd->SetServiceStatus(
+                TEXT("Entrada local exige Play Offline / Standalone no mapa Entry."));
+        }
+        return;
+    }
+
+    if (bDevelopmentTravelQueued)
     {
         return;
     }
 
     ActiveDevelopmentRoleId = RoleId;
-    UE_LOG(LogTemp, Display,
-        TEXT("MistLand Characters: iniciando mundo local com role_id %s (DEV, sem admissao de rede)."),
-        *RoleId);
-    EnterWorldForDevelopment();
+    bDevelopmentTravelQueued = true;
+    if (CharacterFrontEnd.IsValid())
+    {
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("Entrando no MistLand_World com Manny..."));
+    }
+
+    // Avoid unloading the current map or releasing Slate widgets in the
+    // middle of their OnClicked callback. Travel on the next game tick.
+    World->GetTimerManager().SetTimerForNextTick(
+        FTimerDelegate::CreateUObject(
+            this, &UMistLandGameInstance::EnterWorldForDevelopment));
 }
 
 void UMistLandGameInstance::SendCharacterRequest(
@@ -1313,6 +1345,7 @@ void UMistLandGameInstance::LogoutWebAccount()
     CancelCharacterRequest();
     ConfirmedCharacterIds.Reset();
     ActiveDevelopmentRoleId.Empty();
+    bDevelopmentTravelQueued = false;
 #endif
     ShowLoginPage();
 
@@ -1610,26 +1643,35 @@ void UMistLandGameInstance::HideFrontEnd()
 void UMistLandGameInstance::EnterWorldForDevelopment()
 {
     UWorld* World = GetWorld();
-    if (!World ||
+    if (!bDevelopmentTravelQueued || !World ||
         World->GetNetMode() != NM_Standalone ||
-        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry"))
+        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry") ||
+        UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        ActiveDevelopmentRoleId.IsEmpty() ||
+        !ConfirmedCharacterIds.Contains(ActiveDevelopmentRoleId) ||
+        WebSessionToken.IsEmpty())
     {
         UE_LOG(LogTemp, Warning,
-            TEXT("MistLand Boot: entrada de desenvolvimento apenas no Entry local standalone."));
+            TEXT("MistLand Characters: viagem local cancelada; estado ou personagem invalido."));
+        bDevelopmentTravelQueued = false;
+        if (CharacterFrontEnd.IsValid())
+        {
+            CharacterFrontEnd->SetServiceStatus(
+                TEXT("Nao foi possivel entrar. Recarregue a lista e selecione o personagem."));
+        }
         return;
     }
 
-    if (UpdateStatus != EMistLandUpdateStatus::UpToDate)
-    {
-        UE_LOG(LogTemp, Warning,
-            TEXT("MistLand Boot: atualizacoes nao verificadas; acesso de desenvolvimento indisponivel."));
-        return;
-    }
+    // Full asset package path avoids ambiguity of short map names in PIE.
+    // Existing WorldGameMode/PlayerController spawn and control Manny.
+    const FName Destination(TEXT("/Game/Maps/MistLand_World"));
+    UE_LOG(LogTemp, Display,
+        TEXT("MistLand Characters: role_id %s entrando no mundo DEV %s"),
+        *ActiveDevelopmentRoleId, *Destination.ToString());
 
-    // Explicit local developer-only travel. Not account authentication.
+    bDevelopmentTravelQueued = false;
     HideFrontEnd();
-    UE_LOG(LogTemp, Display, TEXT("MistLand Boot: abrindo mundo local em modo desenvolvimento."));
-    UGameplayStatics::OpenLevel(World, FName(TEXT("MistLand_World")), true);
+    UGameplayStatics::OpenLevel(World, Destination, true);
 }
 #endif
 

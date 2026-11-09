@@ -123,6 +123,7 @@ private:
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> CharacterRequest;
     TSet<FString> ConfirmedCharacterIds;
     FString ActiveDevelopmentRoleId;
+    bool bDevelopmentTravelQueued = false;
 #endif
     // Enabled by default on Windows; user can uncheck it in Login.
     bool bRememberAccount = !!PLATFORM_WINDOWS;
