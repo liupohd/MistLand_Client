@@ -190,11 +190,9 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSelection()
                 Classes[FMath::Clamp(Occupied->ClassId, 0, 4)])
             : bLocked
                 ? FString::Printf(TEXT("%02d  VIP BLOQUEADO"), Index + 1)
-                : FString::Printf(
-                bCharacterListLoaded
-                    ? TEXT("%02d  + CRIAR PERSONAGEM")
-                    : TEXT("%02d  + CRIAR (AGUARDANDO BANCO)"),
-                Index + 1);
+                : bCharacterListLoaded
+                    ? FString::Printf(TEXT("%02d  + CRIAR PERSONAGEM"), Index + 1)
+                    : FString::Printf(TEXT("%02d  + CRIAR (AGUARDANDO BANCO)"), Index + 1);
         const bool bSelected = !RoleId.IsEmpty() && RoleId == SelectedRoleId;
 
         Slots->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
