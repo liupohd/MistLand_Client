@@ -119,6 +119,9 @@ private:
     // the native LoginServer still needs an authenticated session handoff.
     FString WebSessionToken;
     FString WebAccountName;
+    // Retained across Slate screen replacement so storage failures cannot
+    // vanish behind the character selection screen.
+    FString AutoLoginNotice;
 #if !UE_BUILD_SHIPPING
     TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> CharacterRequest;
     TSet<FString> ConfirmedCharacterIds;

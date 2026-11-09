@@ -174,6 +174,7 @@ void UMistLandGameInstance::Shutdown()
 #endif
     WebSessionToken.Empty();
     WebAccountName.Empty();
+    AutoLoginNotice.Empty();
     HideFrontEnd();
     SetBootPhase(EMistLandBootPhase::ShuttingDown);
 
@@ -876,6 +877,12 @@ void UMistLandGameInstance::ProcessCharacterResponse(
 
         ConfirmedCharacterIds = MoveTemp(AcceptedRoles);
         CharacterFrontEnd->SetCharacters(Parsed, UnlockedVip);
+        if (!AutoLoginNotice.IsEmpty())
+        {
+            // Do not conceal a failed save when switching from login to
+            // selection; the player can continue with the current session.
+            CharacterFrontEnd->SetServiceStatus(AutoLoginNotice);
+        }
         return;
     }
 
@@ -1323,9 +1330,13 @@ void UMistLandGameInstance::TryAutoLogin()
     const FString Refresh = MistLandRememberMe::Load(Url);
     if (Refresh.IsEmpty())
     {
+        UE_LOG(LogTemp, Display,
+            TEXT("MistLand AutoLogin: nenhuma credencial local disponivel; login manual."));
         return;
     }
 
+    UE_LOG(LogTemp, Display,
+        TEXT("MistLand AutoLogin: credencial local encontrada; tentando restaurar sessao."));
     TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
     Body->SetStringField(TEXT("refresh_token"), Refresh);
     LoginFeedback->SetText(FText::FromString(
@@ -1341,6 +1352,7 @@ void UMistLandGameInstance::LogoutWebAccount()
     MistLandRememberMe::Forget(Url);
     WebSessionToken.Empty();
     WebAccountName.Empty();
+    AutoLoginNotice.Empty();
 #if !UE_BUILD_SHIPPING
     CancelCharacterRequest();
     ConfirmedCharacterIds.Reset();
@@ -1565,17 +1577,40 @@ void UMistLandGameInstance::ProcessAccountResponse(
         // Credential Manager, never a plaintext file or a saved password.
         const FString Url = GetAccountApiUrl();
         bool bRememberSaved = true;
+        AutoLoginNotice.Empty();
         if (bPersist)
         {
+            // Save + readback via WinCred, or via user-scoped Windows DPAPI
+            // ciphertext if the credential API is unavailable.
             bRememberSaved = MistLandRememberMe::Save(Url, NewRefresh);
+            if (!bRememberSaved)
+            {
+                AutoLoginNotice = TEXT(
+                    "Login realizado, mas este Windows nao conseguiu salvar "
+                    "a credencial automatica. Verifique o Gerenciador de Credenciais.");
+                UE_LOG(LogTemp, Warning,
+                    TEXT("MistLand AutoLogin: falha ao persistir credencial de renovacao."));
+            }
+            else
+            {
+                UE_LOG(LogTemp, Display,
+                    TEXT("MistLand AutoLogin: credencial protegida e verificada para proxima inicializacao."));
+            }
         }
         else
         {
             MistLandRememberMe::Forget(Url);
+            UE_LOG(LogTemp, Display,
+                TEXT("MistLand AutoLogin: manter conectado desativado; credencial removida."));
         }
 
         WebSessionToken = Token;
         WebAccountName = Username;
+        if (bRefresh)
+        {
+            UE_LOG(LogTemp, Display,
+                TEXT("MistLand AutoLogin: sessao restaurada automaticamente sem senha."));
+        }
         Feedback->SetText(FText::FromString(
             bRememberSaved
                 ? FString::Printf(TEXT("Conta %s autenticada no site."), *Username)
@@ -1591,6 +1626,8 @@ void UMistLandGameInstance::ProcessAccountResponse(
 
     if (bRefresh && HttpCode == 401 && Code == TEXT("invalid_refresh"))
     {
+        UE_LOG(LogTemp, Warning,
+            TEXT("MistLand AutoLogin: credencial expirada ou revogada; retorno ao login manual."));
         MistLandRememberMe::Forget(GetAccountApiUrl());
         Feedback->SetText(FText::FromString(
             TEXT("A sessao salva expirou. Entre com sua senha uma vez para renovar.")));

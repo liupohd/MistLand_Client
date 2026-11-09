@@ -54,3 +54,24 @@ Assim, o objeto compilado **não precisa dos quatro símbolos `__imp_Cred*`**, i
 5. Se recompilar com Live Coding novamente, o patch não deve depender da import library `Advapi32.lib`.
 
 **Status:** correção publicada após revisão estática. **Sem compilação/linkedição executadas nesta sessão** — a confirmação final depende do build na Unreal local.
+
+## C47 — Recuperação confiável do login automático no Windows
+
+O jogo já tinha `Manter conectado neste PC (30 dias)` marcado por padrão, mas a tela avançava para a seleção mesmo quando `CredWriteW` falhava. A mensagem curta na tela de login era destruída no salto para a lista de personagens; o usuário percebia apenas que precisava digitar a senha outra vez.
+
+**Correção no cliente:**
+- O armazenamento principal continua sendo o **Gerenciador de Credenciais do Windows**, mas agora a operação verifica o token por leitura imediata.
+- Se WinCred estiver indisponível/falhar, o cliente salva o token de renovação **criptografado com a API DPAPI do próprio Windows (`CryptProtectData`)** dentro de `Saved/MistLand/Auth/refresh_<hash>.bin`; nunca salva a senha ou o token puro. DPAPI é vinculada ao usuário Windows, não usa `CRYPTPROTECT_LOCAL_MACHINE`. Ao recuperar, `CryptUnprotectData` decifra somente na memória e a área temporária é zerada.
+- O fallback criptografado passa a ter preferência sobre um eventual registro velho de WinCred depois da rotação do token. Se WinCred grava/valida com sucesso, remove o fallback antigo. Ao escolher **SAIR / TROCAR CONTA**, ambos os locais são apagados e o token é revogado no site como antes.
+- O boot mantém a ordem obrigatória: verifica atualizações no site, depois recupera a sessão web `action=refresh`, e então busca os personagens da conta. Não altera `mistland_auth`, não cria SQL e não concede entrada no WorldServer.
+- Caso ambos os armazenamentos falhem, um aviso aparece **na seleção depois de carregar os personagens**, em vez de desaparecer quando troca de tela. O Output Log registra apenas sucessos/falhas de armazenamento e restauração, **nunca tokens, senhas ou payload HTTP**.
+- Não é necessário reimportar migrations: a tabela existente `mistland_auth_refresh` e a API C05 continuam válidas.
+
+**Como confirmar:**
+1. Pull `MistLand_Client` e compilar com Unreal 5.8 (reiniciar editor após trocar os C++).
+2. Abrir `Entry`, verificar atualizações e entrar **uma única vez** com `Manter conectado neste PC (30 dias)` marcado.
+3. Encerrar o Play ou fechar o jogo **sem clicar SAIR / TROCAR CONTA** — esse botão encerra intencionalmente o login automático.
+4. Abrir o jogo novamente: após a verificação, deve ir automaticamente à seleção, sem pedir senha. Se a conta tiver `Test1`, ela deve aparecer da API real.
+5. No Output Log, filtrar `MistLand AutoLogin`; devem aparecer mensagens de credencial salva/verificada, encontrada e sessão restaurada. Não copiar conteúdo sensível dos arquivos do Windows para tickets.
+
+**Status:** publicado e verificado estaticamente no Git; a compilação e o teste de reabertura no Windows local ainda são necessários.
