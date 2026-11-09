@@ -69,6 +69,8 @@ void SMistLandCharacterFrontEnd::Construct(const FArguments& InArgs)
     AccountName = InArgs._AccountName;
     ReturnToLogin = InArgs._OnReturnToLogin;
     AppearanceEdited = InArgs._OnAppearanceEdited;
+    CreateCharacterRequested = InArgs._OnCreateCharacter;
+    EnterTestWorldRequested = InArgs._OnEnterTestWorld;
     Appearance.BaseBodyId = FName(TEXT("Auriel_Female"));
     Appearance.FacePresetId = FName(TEXT("Face_01"));
     Appearance.BodyPresetId = FName(TEXT("Body_01"));
@@ -93,13 +95,71 @@ void SMistLandCharacterFrontEnd::OpenCreation()
     CharacterNameInput.Reset();
     FeedbackText.Reset();
     SettingsRoot.Reset();
-    ScreenRoot->SetContent(BuildCreation());
-    RefreshSettings();
-    EmitAppearanceEdited();
+    // MetaHuman creation remains saved in BuildCreation(), but is paused.
+    // The temporary mannequin workflow only needs class, body and name.
+    ScreenRoot->SetContent(BuildTestCreation());
+}
+
+void SMistLandCharacterFrontEnd::SetCharacters(
+    const TArray<FMistLandCharacterEntry>& InCharacters, int32 InUnlockedVipSlots)
+{
+    Characters = InCharacters;
+    VipSlotsUnlocked = FMath::Clamp(InUnlockedVipSlots, 0, 3);
+    bCharacterListLoaded = true;
+    ServiceStatus = TEXT("Personagens carregados do banco do jogo.");
+
+    // Never keep a selected role when it is not in the authenticated list.
+    bool bFound = false;
+    for (const FMistLandCharacterEntry& Character : Characters)
+    {
+        if (Character.RoleId == SelectedRoleId)
+        {
+            bFound = true;
+            break;
+        }
+    }
+    if (!bFound)
+    {
+        SelectedRoleId = Characters.Num() > 0 ? Characters[0].RoleId : FString();
+    }
+
+    if (Characters.IsEmpty())
+    {
+        PendingCreateSlot = 0;
+        OpenCreation();
+    }
+    else
+    {
+        OpenSelection();
+    }
+}
+
+void SMistLandCharacterFrontEnd::ShowSelectionAfterCreate()
+{
+    OpenSelection();
+}
+
+void SMistLandCharacterFrontEnd::SetServiceStatus(const FString& Status)
+{
+    ServiceStatus = Status;
+    if (FeedbackText.IsValid())
+    {
+        FeedbackText->SetText(FText::FromString(ServiceStatus));
+    }
 }
 
 TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSelection()
 {
+    const FMistLandCharacterEntry* Selected = nullptr;
+    for (const FMistLandCharacterEntry& Character : Characters)
+    {
+        if (Character.RoleId == SelectedRoleId)
+        {
+            Selected = &Character;
+            break;
+        }
+    }
+
     TSharedRef<SVerticalBox> Slots = SNew(SVerticalBox);
     Slots->AddSlot().AutoHeight().Padding(0, 0, 0, 18)
     [
@@ -112,23 +172,44 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSelection()
     for (int32 Index = 0; Index < FreeSlots + VipSlots; ++Index)
     {
         const bool bVip = Index >= FreeSlots;
-        const FString SlotName = bVip
-            ? FString::Printf(TEXT("VIP  %02d  |  Acesso bloqueado"), Index + 1)
-            : FString::Printf(TEXT("PERSONAGEM  %02d  |  Aguardando servidor"), Index + 1);
+        const bool bLocked = bVip && Index >= FreeSlots + VipSlotsUnlocked;
+        const FMistLandCharacterEntry* Occupied = nullptr;
+        for (const FMistLandCharacterEntry& Character : Characters)
+        {
+            if (Character.Slot == Index)
+            {
+                Occupied = &Character;
+                break;
+            }
+        }
+        const FString RoleId = Occupied ? Occupied->RoleId : FString();
+        const FString RowName = Occupied
+            ? FString::Printf(TEXT("%02d  %s | Nv. %d | %s"),
+                Index + 1, *Occupied->Name, Occupied->Level,
+                Classes[FMath::Clamp(Occupied->ClassId, 0, 4)])
+            : bLocked
+                ? FString::Printf(TEXT("%02d  VIP BLOQUEADO"), Index + 1)
+                : FString::Printf(TEXT("%02d  + CRIAR PERSONAGEM"), Index + 1);
+        const bool bSelected = !RoleId.IsEmpty() && RoleId == SelectedRoleId;
 
         Slots->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
         [
             SNew(SButton)
-            .Text(FText::FromString(SlotName))
+            .Text(FText::FromString(RowName))
             .ContentPadding(FMargin(15.0f, 13.0f))
-            .ButtonColorAndOpacity(bVip ? Inactive : Active)
-            .IsEnabled(!bVip)
-            .OnClicked_Lambda([this]()
+            .ButtonColorAndOpacity(bSelected ? Active : Inactive)
+            .IsEnabled(bCharacterListLoaded && !bLocked)
+            .OnClicked_Lambda([this, Index, RoleId]()
             {
-                if (FeedbackText.IsValid())
+                if (!RoleId.IsEmpty())
                 {
-                    FeedbackText->SetText(FText::FromString(
-                        TEXT("A lista depende de sessao validada pelo LoginServer.")));
+                    SelectedRoleId = RoleId;
+                    OpenSelection();
+                }
+                else
+                {
+                    PendingCreateSlot = Index;
+                    OpenCreation();
                 }
                 return FReply::Handled();
             })
@@ -138,70 +219,96 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSelection()
     Slots->AddSlot().AutoHeight().Padding(0, 13, 0, 9)
     [
         SNew(STextBlock)
-        .Text(FText::FromString(TEXT("4 slots gratuitos  +  3 slots VIP")))
+        .Text(FText::FromString(TEXT("4 slots gratuitos + 3 VIP")))
         .ColorAndOpacity(FSlateColor(Gold))
     ];
     Slots->AddSlot().AutoHeight()
     [
         SNew(STextBlock)
-        .Text(FText::FromString(
-            TEXT("Os slots VIP somente serao liberados quando o servidor confirmar o direito.")))
+        .Text(FText::FromString(FString::Printf(
+            TEXT("VIP desbloqueados no servidor: %d / 3"), VipSlotsUnlocked)))
         .AutoWrapText(true)
         .ColorAndOpacity(FSlateColor(Muted))
     ];
 
     TSharedRef<SVerticalBox> Details = SNew(SVerticalBox);
-    Details->AddSlot().AutoHeight().Padding(0, 0, 0, 16)
+    Details->AddSlot().AutoHeight().Padding(0, 0, 0, 18)
     [
         SNew(STextBlock)
-        .Text(FText::FromString(TEXT("DETALHES DO PERSONAGEM")))
+        .Text(FText::FromString(TEXT("PERSONAGEM SELECIONADO")))
         .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 18))
         .ColorAndOpacity(FSlateColor(Gold))
     ];
-    Details->AddSlot().AutoHeight().Padding(0, 0, 0, 15)
+    Details->AddSlot().AutoHeight().Padding(0, 0, 0, 13)
     [
         SNew(STextBlock)
-        .Text(FText::FromString(TEXT("Nenhum personagem foi carregado.")))
+        .Text(FText::FromString(Selected
+            ? FString::Printf(TEXT("%s  |  Nivel %d  |  %s"),
+                *Selected->Name, Selected->Level,
+                Classes[FMath::Clamp(Selected->ClassId, 0, 4)])
+            : TEXT("Nenhum personagem selecionado.")))
         .AutoWrapText(true)
         .ColorAndOpacity(FSlateColor(Muted))
     ];
     Details->AddSlot().AutoHeight().Padding(0, 0, 0, 15)
     [
         SAssignNew(FeedbackText, STextBlock)
-        .Text(FText::FromString(
-            TEXT("Previa da interface. LoginServer e banco de personagens ainda nao conectados.")))
+        .Text(FText::FromString(ServiceStatus))
         .AutoWrapText(true)
         .ColorAndOpacity(FSlateColor(Gold))
-    ];
-    Details->AddSlot().AutoHeight().Padding(0, 0, 0, 10)
-    [
-        SNew(SButton)
-        .Text(FText::FromString(TEXT("ENTRAR NO MUNDO")))
-        .HAlign(HAlign_Center)
-        .ContentPadding(FMargin(15.0f, 12.0f))
-        .IsEnabled(false)
     ];
 #if !UE_BUILD_SHIPPING
     Details->AddSlot().AutoHeight().Padding(0, 0, 0, 10)
     [
         SNew(SButton)
-        .Text(FText::FromString(TEXT("PERSONALIZAR (PREVIA LOCAL)")))
+        .Text(FText::FromString(TEXT("ENTRAR COM MANNY (DESENVOLVIMENTO)")))
         .HAlign(HAlign_Center)
-        .ContentPadding(FMargin(15.0f, 12.0f))
+        .ContentPadding(FMargin(13.0f, 12.0f))
+        .IsEnabled(!SelectedRoleId.IsEmpty() && bCharacterListLoaded)
         .ButtonColorAndOpacity(Active)
         .OnClicked_Lambda([this]()
         {
-            OpenCreation();
+            if (!SelectedRoleId.IsEmpty())
+            {
+                EnterTestWorldRequested.ExecuteIfBound(SelectedRoleId);
+            }
             return FReply::Handled();
         })
     ];
 #endif
+    Details->AddSlot().AutoHeight().Padding(0, 0, 0, 10)
+    [
+        SNew(SButton)
+        .Text(FText::FromString(TEXT("CRIAR OUTRO PERSONAGEM")))
+        .HAlign(HAlign_Center)
+        .ContentPadding(FMargin(13.0f, 10.0f))
+        .IsEnabled(bCharacterListLoaded)
+        .OnClicked_Lambda([this]()
+        {
+            for (int32 Index = 0; Index < FreeSlots + VipSlotsUnlocked; ++Index)
+            {
+                bool bOccupied = false;
+                for (const FMistLandCharacterEntry& Character : Characters)
+                {
+                    if (Character.Slot == Index) bOccupied = true;
+                }
+                if (!bOccupied)
+                {
+                    PendingCreateSlot = Index;
+                    OpenCreation();
+                    return FReply::Handled();
+                }
+            }
+            SetServiceStatus(TEXT("Todos os seus slots disponiveis estao ocupados."));
+            return FReply::Handled();
+        })
+    ];
     Details->AddSlot().AutoHeight()
     [
         SNew(SButton)
-        .Text(FText::FromString(TEXT("VOLTAR AO LOGIN")))
+        .Text(FText::FromString(TEXT("SAIR / TROCAR CONTA")))
         .HAlign(HAlign_Center)
-        .ContentPadding(FMargin(15.0f, 10.0f))
+        .ContentPadding(FMargin(13.0f, 10.0f))
         .OnClicked_Lambda([this]()
         {
             ReturnToLogin.ExecuteIfBound();
@@ -226,22 +333,160 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSelection()
                 SNew(SHorizontalBox)
                 + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)
                 [
-                    SNew(SBox).WidthOverride(405.0f)
-                    [
-                        Panel(Slots)
-                    ]
+                    SNew(SBox).WidthOverride(405.0f)[Panel(Slots)]
                 ]
                 + SHorizontalBox::Slot().FillWidth(1)
                 [
                     CenterPreviewNotice(
-                        TEXT("Area reservada ao personagem 3D no cenario do MistLand"))
+                        TEXT("Personagem jogavel: Manny provisoriamente"))
                 ]
                 + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)
                 [
-                    SNew(SBox).WidthOverride(365.0f)
-                    [
-                        Panel(Details)
-                    ]
+                    SNew(SBox).WidthOverride(365.0f)[Panel(Details)]
+                ]
+            ]
+        ];
+}
+
+TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildTestCreation()
+{
+    TSharedRef<SVerticalBox> Choices = SNew(SVerticalBox);
+    Choices->AddSlot().AutoHeight().Padding(0, 0, 0, 13)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("CLASSE")))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 18))
+        .ColorAndOpacity(FSlateColor(Gold))
+    ];
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Classes); ++Index)
+    {
+        Choices->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+        [
+            SNew(SButton)
+            .Text(FText::FromString(Classes[Index]))
+            .HAlign(HAlign_Center)
+            .ButtonColorAndOpacity_Lambda([this, Index]()
+            {
+                return SelectedClass == Index ? Active : Inactive;
+            })
+            .OnClicked_Lambda([this, Index]()
+            {
+                SelectedClass = Index;
+                return FReply::Handled();
+            })
+        ];
+    }
+    Choices->AddSlot().AutoHeight().Padding(0, 18, 0, 8)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("CORPO")))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 17))
+        .ColorAndOpacity(FSlateColor(Gold))
+    ];
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        Choices->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
+        [
+            SNew(SButton)
+            .Text(FText::FromString(Index == 0
+                ? TEXT("Masculino") : TEXT("Feminino")))
+            .HAlign(HAlign_Center)
+            .ButtonColorAndOpacity_Lambda([this, Index]()
+            {
+                return SelectedBody == Index ? Active : Inactive;
+            })
+            .OnClicked_Lambda([this, Index]()
+            {
+                SelectedBody = Index;
+                return FReply::Handled();
+            })
+        ];
+    }
+
+    TSharedRef<SVerticalBox> Form = SNew(SVerticalBox);
+    Form->AddSlot().AutoHeight().Padding(0, 0, 0, 17)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("CRIAR PERSONAGEM DE TESTE")))
+        .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 20))
+        .ColorAndOpacity(FSlateColor(Gold))
+    ];
+    Form->AddSlot().AutoHeight().Padding(0, 0, 0, 11)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(FString::Printf(
+            TEXT("Slot %d | Manny | MetaHuman pausado"), PendingCreateSlot + 1)))
+        .ColorAndOpacity(FSlateColor(Muted))
+    ];
+    Form->AddSlot().AutoHeight().Padding(0, 0, 0, 7)
+    [
+        SNew(STextBlock)
+        .Text(FText::FromString(TEXT("NOME DO PERSONAGEM")))
+        .ColorAndOpacity(FSlateColor(Gold))
+    ];
+    Form->AddSlot().AutoHeight().Padding(0, 0, 0, 14)
+    [
+        SAssignNew(CharacterNameInput, SEditableTextBox)
+        .HintText(FText::FromString(TEXT("HeroiTeste")))
+    ];
+    Form->AddSlot().AutoHeight().Padding(0, 0, 0, 12)
+    [
+        SNew(SButton)
+        .Text(FText::FromString(TEXT("CRIAR NO BANCO DO JOGO")))
+        .HAlign(HAlign_Center)
+        .ContentPadding(FMargin(18.0f, 12.0f))
+        .ButtonColorAndOpacity(Active)
+        .OnClicked_Lambda([this]()
+        {
+            SubmitCharacterPreview();
+            return FReply::Handled();
+        })
+    ];
+    Form->AddSlot().AutoHeight().Padding(0, 0, 0, 14)
+    [
+        SAssignNew(FeedbackText, STextBlock)
+        .Text(FText::FromString(ServiceStatus))
+        .AutoWrapText(true)
+        .ColorAndOpacity(FSlateColor(Muted))
+    ];
+    Form->AddSlot().AutoHeight()
+    [
+        SNew(SButton)
+        .Text(FText::FromString(TEXT("VOLTAR A SELECAO")))
+        .HAlign(HAlign_Center)
+        .OnClicked_Lambda([this]()
+        {
+            OpenSelection();
+            return FReply::Handled();
+        })
+    ];
+
+    return SNew(SBorder)
+        .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+        .BorderBackgroundColor(FLinearColor(0.04f, 0.015f, 0.07f, 0.28f))
+        [
+            SNew(SVerticalBox)
+            + SVerticalBox::Slot().AutoHeight().Padding(28, 18, 28, 12)
+            [
+                SNew(STextBlock)
+                .Text(FText::FromString(TEXT("MISTLAND")))
+                .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 42))
+                .ColorAndOpacity(FSlateColor(Gold))
+            ]
+            + SVerticalBox::Slot().FillHeight(1).Padding(28, 0, 28, 24)
+            [
+                SNew(SHorizontalBox)
+                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)
+                [
+                    SNew(SBox).WidthOverride(265.0f)[Panel(Choices)]
+                ]
+                + SHorizontalBox::Slot().FillWidth(1)
+                [
+                    CenterPreviewNotice(TEXT("Manny em desenvolvimento"))
+                ]
+                + SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Top)
+                [
+                    SNew(SBox).WidthOverride(385.0f)[Panel(Form)]
                 ]
             ]
         ];
@@ -665,14 +910,32 @@ void SMistLandCharacterFrontEnd::SubmitCharacterPreview()
         return;
     }
     const FString Name = CharacterNameInput->GetText().ToString().TrimStartAndEnd();
-    if (Name.IsEmpty())
+    if (Name.Len() < 3 || Name.Len() > 24 ||
+        !(Name[0] >= TEXT('A') && Name[0] <= TEXT('Z')) &&
+        !(Name[0] >= TEXT('a') && Name[0] <= TEXT('z')))
     {
-        FeedbackText->SetText(FText::FromString(TEXT("Informe um nome para o personagem.")));
+        SetServiceStatus(TEXT("Use de 3 a 24 caracteres, comecando por uma letra."));
         return;
     }
-    FeedbackText->SetText(FText::FromString(
-        TEXT("Visual configurado na interface. Cadastro do personagem precisa do LoginServer e da persistencia real.")));
-    // Deliberately no character-list mutation and no fake CreateCharacter success.
+    for (const TCHAR Ch : Name)
+    {
+        const bool bValid = (Ch >= TEXT('A') && Ch <= TEXT('Z')) ||
+            (Ch >= TEXT('a') && Ch <= TEXT('z')) ||
+            (Ch >= TEXT('0') && Ch <= TEXT('9')) || Ch == TEXT('_');
+        if (!bValid)
+        {
+            SetServiceStatus(TEXT("Nome deve conter apenas letras, numeros ou _."));
+            return;
+        }
+    }
+    if (!bCharacterListLoaded)
+    {
+        SetServiceStatus(TEXT("Aguarde a consulta de personagens no servidor."));
+        return;
+    }
+    SetServiceStatus(TEXT("Criando personagem no banco do jogo..."));
+    CreateCharacterRequested.ExecuteIfBound(
+        PendingCreateSlot, Name, SelectedClass, SelectedBody);
 }
 
 void SMistLandCharacterFrontEnd::EmitAppearanceEdited()

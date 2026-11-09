@@ -119,6 +119,11 @@ private:
     // the native LoginServer still needs an authenticated session handoff.
     FString WebSessionToken;
     FString WebAccountName;
+#if !UE_BUILD_SHIPPING
+    TSharedPtr<IHttpRequest, ESPMode::ThreadSafe> CharacterRequest;
+    TSet<FString> ConfirmedCharacterIds;
+    FString ActiveDevelopmentRoleId;
+#endif
     // Enabled by default on Windows; user can uncheck it in Login.
     bool bRememberAccount = !!PLATFORM_WINDOWS;
 
@@ -138,6 +143,16 @@ private:
 #if !UE_BUILD_SHIPPING
     void ShowCharacterSelectionPreview();
     void HandleAppearanceEdited(const FMistLandAppearanceProfile& Edited);
+    void RequestCharacterList();
+    void CreateTestCharacter(int32 Slot, const FString& Name,
+                             int32 ClassId, int32 BodyType);
+    void EnterSelectedTestWorld(const FString& RoleId);
+    void SendCharacterRequest(bool bCreate,
+                              const TSharedRef<FJsonObject>& Body);
+    void ProcessCharacterResponse(bool bCreate, bool bTransportOk,
+                                  int32 HttpCode, const FString& Body);
+    void CancelCharacterRequest();
+    FString GetCharacterApiUrl() const;
 #endif
     void ShowRegistrationPage();
     void ReplaceFrontEndScreen(const TSharedRef<SWidget>& Screen);

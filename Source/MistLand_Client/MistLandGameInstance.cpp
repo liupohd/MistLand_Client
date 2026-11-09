@@ -11,6 +11,7 @@
 #include "Interfaces/IHttpRequest.h"
 #include "Interfaces/IHttpResponse.h"
 #include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
 #include "Serialization/JsonSerializer.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Kismet/GameplayStatics.h"
@@ -164,6 +165,11 @@ void UMistLandGameInstance::Shutdown()
 {
     CancelUpdateCheck();
     CancelAccountRequest();
+#if !UE_BUILD_SHIPPING
+    CancelCharacterRequest();
+    ConfirmedCharacterIds.Reset();
+    ActiveDevelopmentRoleId.Empty();
+#endif
     WebSessionToken.Empty();
     WebAccountName.Empty();
     HideFrontEnd();
@@ -529,12 +535,19 @@ void UMistLandGameInstance::ShowCharacterSelectionPreview()
         .OnReturnToLogin(FSimpleDelegate::CreateUObject(
             this, &UMistLandGameInstance::LogoutWebAccount))
         .OnAppearanceEdited(FMistLandAppearanceEdited::CreateUObject(
-            this, &UMistLandGameInstance::HandleAppearanceEdited));
+            this, &UMistLandGameInstance::HandleAppearanceEdited))
+        .OnCreateCharacter(FMistLandCreateCharacterRequested::CreateUObject(
+            this, &UMistLandGameInstance::CreateTestCharacter))
+        .OnEnterTestWorld(FMistLandEnterTestWorldRequested::CreateUObject(
+            this, &UMistLandGameInstance::EnterSelectedTestWorld));
 
     CharacterFrontEnd = Screen;
     ReplaceFrontEndScreen(Screen);
+    ConfirmedCharacterIds.Reset();
+    ActiveDevelopmentRoleId.Empty();
+    RequestCharacterList();
     UE_LOG(LogTemp, Display,
-        TEXT("MistLand Boot: previsualizacao local de selecao/criacao aberta. Sem personagens carregados."));
+        TEXT("MistLand Characters: solicitando personagens persistidos da conta."));
 }
 void UMistLandGameInstance::HandleAppearanceEdited(
     const FMistLandAppearanceProfile& Edited)
@@ -568,6 +581,287 @@ void UMistLandGameInstance::HandleAppearanceEdited(
     {
         Component->ApplyAppearance(Edited);
     }
+}
+FString UMistLandGameInstance::GetCharacterApiUrl() const
+{
+    FString Url;
+    if (GConfig)
+    {
+        GConfig->GetString(TEXT("MistLandCharacters"), TEXT("CharacterApiUrl"),
+            Url, GGameIni);
+    }
+    Url.TrimStartAndEndInline();
+    if (Url.IsEmpty())
+    {
+        // This path is deliberately compiled only in non-Shipping builds.
+        Url = TEXT("http://127.0.0.1/api/mistland/character.php");
+    }
+    return Url;
+}
+
+void UMistLandGameInstance::CancelCharacterRequest()
+{
+    if (CharacterRequest.IsValid())
+    {
+        CharacterRequest->OnProcessRequestComplete().Unbind();
+        CharacterRequest->CancelRequest();
+        CharacterRequest.Reset();
+    }
+}
+
+void UMistLandGameInstance::RequestCharacterList()
+{
+    if (WebSessionToken.Len() != 64 || !CharacterFrontEnd.IsValid())
+    {
+        return;
+    }
+    TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+    SendCharacterRequest(false, Body);
+}
+
+void UMistLandGameInstance::CreateTestCharacter(
+    int32 Slot, const FString& Name, int32 ClassId, int32 BodyType)
+{
+    if (WebSessionToken.Len() != 64 || !CharacterFrontEnd.IsValid() ||
+        Slot < 0 || Slot >= 7 ||
+        ClassId < 0 || ClassId >= 5 ||
+        BodyType < 0 || BodyType > 1)
+    {
+        return;
+    }
+
+    TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+    Body->SetNumberField(TEXT("slot"), Slot);
+    Body->SetStringField(TEXT("name"), Name);
+    Body->SetNumberField(TEXT("class_id"), ClassId);
+    Body->SetNumberField(TEXT("body_type"), BodyType);
+    SendCharacterRequest(true, Body);
+}
+
+void UMistLandGameInstance::EnterSelectedTestWorld(const FString& RoleId)
+{
+    // No unsigned web token may grant production world admission. This is
+    // ONLY a local Standalone developer travel using the temporary Manny.
+    if (WebSessionToken.IsEmpty() || RoleId.IsEmpty() ||
+        !ConfirmedCharacterIds.Contains(RoleId))
+    {
+        if (CharacterFrontEnd.IsValid())
+        {
+            CharacterFrontEnd->SetServiceStatus(
+                TEXT("Selecione um personagem REAL da sua conta primeiro."));
+        }
+        return;
+    }
+
+    UWorld* World = GetWorld();
+    if (!World || World->GetNetMode() != NM_Standalone)
+    {
+        return;
+    }
+
+    ActiveDevelopmentRoleId = RoleId;
+    UE_LOG(LogTemp, Display,
+        TEXT("MistLand Characters: iniciando mundo local com role_id %s (DEV, sem admissao de rede)."),
+        *RoleId);
+    EnterWorldForDevelopment();
+}
+
+void UMistLandGameInstance::SendCharacterRequest(
+    bool bCreate, const TSharedRef<FJsonObject>& Body)
+{
+    UWorld* World = GetWorld();
+    if (!World || IsRunningDedicatedServer() ||
+        World->GetNetMode() != NM_Standalone ||
+        UpdateStatus != EMistLandUpdateStatus::UpToDate ||
+        UGameplayStatics::GetCurrentLevelName(World, true) != TEXT("Entry") ||
+        WebSessionToken.Len() != 64 || !CharacterFrontEnd.IsValid())
+    {
+        return;
+    }
+    if (CharacterRequest.IsValid())
+    {
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("Aguarde a resposta anterior do servidor."));
+        return;
+    }
+    const FString Url = GetCharacterApiUrl();
+    if (!AllowedUpdateEndpoint(Url))
+    {
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("API de personagens nao configurada ou HTTPS necessario."));
+        return;
+    }
+
+    Body->SetStringField(TEXT("session_token"), WebSessionToken);
+    FString Serialized;
+    TSharedRef<TJsonWriter<>> Writer =
+        TJsonWriterFactory<>::Create(&Serialized);
+    if (!FJsonSerializer::Serialize(Body, Writer))
+    {
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("Falha ao preparar a requisicao de personagem."));
+        return;
+    }
+
+    TSharedRef<IHttpRequest, ESPMode::ThreadSafe> Request =
+        FHttpModule::Get().CreateRequest();
+    Request->SetURL(Url + (Url.Contains(TEXT("?")) ? TEXT("&") : TEXT("?")) +
+        (bCreate ? TEXT("action=create") : TEXT("action=list")));
+    Request->SetVerb(TEXT("POST"));
+    Request->SetHeader(TEXT("Content-Type"), TEXT("application/json; charset=utf-8"));
+    Request->SetHeader(TEXT("Accept"), TEXT("application/json"));
+    Request->SetContentAsString(Serialized);
+    Request->SetTimeout(15.0f);
+
+    const TWeakObjectPtr<UMistLandGameInstance> WeakSelf(this);
+    Request->OnProcessRequestComplete().BindLambda(
+        [WeakSelf, bCreate](FHttpRequestPtr Finished,
+                            FHttpResponsePtr Response, bool bSucceeded)
+        {
+            UMistLandGameInstance* Instance = WeakSelf.Get();
+            if (!Instance ||
+                Instance->BootPhase == EMistLandBootPhase::ShuttingDown)
+            {
+                return;
+            }
+            const int32 Code = Response.IsValid() ?
+                Response->GetResponseCode() : 0;
+            const FString ResponseJson =
+                Response.IsValid() && Response->GetContent().Num() <= 32768
+                    ? Response->GetContentAsString() : FString();
+            Instance->CharacterRequest.Reset();
+            Instance->ProcessCharacterResponse(
+                bCreate, bSucceeded, Code, ResponseJson);
+        });
+
+    CharacterRequest = Request;
+    if (!Request->ProcessRequest())
+    {
+        CancelCharacterRequest();
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("Nao foi possivel conectar a API de personagens."));
+    }
+}
+
+void UMistLandGameInstance::ProcessCharacterResponse(
+    bool bCreate, bool bTransportOk, int32 HttpCode, const FString& Body)
+{
+    if (!CharacterFrontEnd.IsValid() ||
+        WebSessionToken.Len() != 64 ||
+        !GetWorld() ||
+        UGameplayStatics::GetCurrentLevelName(GetWorld(), true) != TEXT("Entry"))
+    {
+        return;
+    }
+    if (!bTransportOk)
+    {
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("Falha de rede ao consultar personagens. Verifique Apache e MySQL."));
+        return;
+    }
+
+    TSharedPtr<FJsonObject> Result;
+    TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Body);
+    if (!FJsonSerializer::Deserialize(Reader, Result) || !Result.IsValid())
+    {
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("Resposta JSON invalida do servidor de personagens."));
+        return;
+    }
+    bool bOk = false;
+    FString Code;
+    if (!Result->TryGetBoolField(TEXT("ok"), bOk) ||
+        !Result->TryGetStringField(TEXT("code"), Code))
+    {
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("Resposta incompleta do servidor de personagens."));
+        return;
+    }
+
+    if (bCreate && HttpCode == 201 && bOk && Code == TEXT("created"))
+    {
+        CharacterFrontEnd->SetServiceStatus(
+            TEXT("Personagem gravado no MySQL. Atualizando lista..."));
+        RequestCharacterList();
+        return;
+    }
+
+    if (!bCreate && HttpCode == 200 && bOk && Code == TEXT("characters"))
+    {
+        int32 FreeSlots = 0;
+        int32 UnlockedVip = 0;
+        const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+        if (!Result->TryGetNumberField(TEXT("free_slots"), FreeSlots) ||
+            !Result->TryGetNumberField(TEXT("vip_slots_unlocked"), UnlockedVip) ||
+            !Result->TryGetArrayField(TEXT("characters"), Rows) ||
+            FreeSlots != 4 || UnlockedVip < 0 || UnlockedVip > 3 ||
+            !Rows || Rows->Num() > 7)
+        {
+            CharacterFrontEnd->SetServiceStatus(
+                TEXT("Lista com formato ou privilegios invalidos."));
+            return;
+        }
+
+        TArray<FMistLandCharacterEntry> Parsed;
+        TSet<FString> AcceptedRoles;
+        TSet<int32> AcceptedSlots;
+        for (const TSharedPtr<FJsonValue>& Value : *Rows)
+        {
+            if (!Value.IsValid() || Value->Type != EJson::Object)
+            {
+                CharacterFrontEnd->SetServiceStatus(
+                    TEXT("Dados de personagem invalidos."));
+                return;
+            }
+
+            const TSharedPtr<FJsonObject> Row = Value->AsObject();
+            FMistLandCharacterEntry Entry;
+            if (!Row.IsValid() ||
+                !Row->TryGetStringField(TEXT("role_id"), Entry.RoleId) ||
+                !Row->TryGetStringField(TEXT("name"), Entry.Name) ||
+                !Row->TryGetNumberField(TEXT("slot"), Entry.Slot) ||
+                !Row->TryGetNumberField(TEXT("class_id"), Entry.ClassId) ||
+                !Row->TryGetNumberField(TEXT("body_type"), Entry.BodyType) ||
+                !Row->TryGetNumberField(TEXT("level"), Entry.Level) ||
+                Entry.RoleId.IsEmpty() || !Entry.RoleId.IsNumeric() ||
+                Entry.Name.IsEmpty() || Entry.Name.Len() > 24 ||
+                Entry.Slot < 0 || Entry.Slot >= 4 + UnlockedVip ||
+                Entry.ClassId < 0 || Entry.ClassId > 4 ||
+                Entry.BodyType < 0 || Entry.BodyType > 1 ||
+                Entry.Level < 1 || AcceptedRoles.Contains(Entry.RoleId) ||
+                AcceptedSlots.Contains(Entry.Slot))
+            {
+                CharacterFrontEnd->SetServiceStatus(
+                    TEXT("Lista de personagens rejeitada por dados invalidos."));
+                return;
+            }
+            AcceptedRoles.Add(Entry.RoleId);
+            AcceptedSlots.Add(Entry.Slot);
+            Parsed.Add(MoveTemp(Entry));
+        }
+
+        ConfirmedCharacterIds = MoveTemp(AcceptedRoles);
+        CharacterFrontEnd->SetCharacters(Parsed, UnlockedVip);
+        return;
+    }
+
+    FString Error = TEXT("Nao foi possivel concluir a operacao com personagens.");
+    if (HttpCode == 401)
+    {
+        Error = TEXT("Sessao expirou. Saia e entre novamente para renovar.");
+        ConfirmedCharacterIds.Reset();
+    }
+    else if (HttpCode == 403)
+        Error = TEXT("Este slot VIP nao foi desbloqueado.");
+    else if (HttpCode == 409)
+        Error = TEXT("Nome ou slot ja ocupado. Escolha outro.");
+    else if (HttpCode == 422)
+        Error = TEXT("Nome invalido: use 3 a 24 letras/numeros e _. ");
+    else if (HttpCode == 503)
+        Error = TEXT("Banco do jogo indisponivel. Instale SQL 002_characters e configure characters.local.php.");
+    else if (HttpCode == 404)
+        Error = TEXT("API character.php nao encontrada no site.");
+    CharacterFrontEnd->SetServiceStatus(Error);
 }
 #endif
 
@@ -713,22 +1007,6 @@ TSharedRef<SWidget> UMistLandGameInstance::BuildLoginPage()
                         .ColorAndOpacity(FSlateColor(FLinearColor(
                             0.75f, 0.72f, 0.83f, 1.0f)))
                     ]
-#if !UE_BUILD_SHIPPING
-                    + SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
-                    [
-                        SNew(SButton)
-                        .Text(FText::FromString(TEXT("ENTRAR NO MUNDO (DESENVOLVIMENTO)")))
-                        .ContentPadding(FMargin(18.0f, 9.0f))
-                        .OnClicked_Lambda([WeakSelf = TWeakObjectPtr<UMistLandGameInstance>(this)]()
-                        {
-                            if (UMistLandGameInstance* Instance = WeakSelf.Get())
-                            {
-                                Instance->EnterWorldForDevelopment();
-                            }
-                            return FReply::Handled();
-                        })
-                    ]
-#endif
                 ]
             ]
         ];
@@ -1017,6 +1295,11 @@ void UMistLandGameInstance::LogoutWebAccount()
     MistLandRememberMe::Forget(Url);
     WebSessionToken.Empty();
     WebAccountName.Empty();
+#if !UE_BUILD_SHIPPING
+    CancelCharacterRequest();
+    ConfirmedCharacterIds.Reset();
+    ActiveDevelopmentRoleId.Empty();
+#endif
     ShowLoginPage();
 
     // Revoke the remote refresh credential as well, when online. This is a
@@ -1300,6 +1583,10 @@ void UMistLandGameInstance::HideFrontEnd()
     ClearAccountInputs();
     CharacterFrontEnd.Reset();
     PreviewAppearanceComponent.Reset();
+#if !UE_BUILD_SHIPPING
+    CancelCharacterRequest();
+    ConfirmedCharacterIds.Reset();
+#endif
     FrontEndWidget.Reset();
     FrontEndViewport.Reset();
     UpdateStatusWidget.Reset();

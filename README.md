@@ -133,3 +133,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C44 — UI de personalização ligada ao MetaHuman full-body C43
 [C44 — bindings UI -> perfil de aparência -> componente MetaHuman](docs/MISTLAND_C44_METAHUMAN_UI_INTEGRACAO.md): reutiliza o esquema C43, emite presets/controles com nomes estáveis e aplica somente a meshes/morphs existentes de ator 3D. Cena MetaHuman ainda depende de assets criados no Editor UE5.8; sem simular morph visual.
+
+## C45 — MetaHuman pausado e personagem persistente de teste com Manny
+[C45 — criar personagem real no banco e entrar com Manny no mundo local](docs/MISTLAND_C45_MANNY_PERSONAGEM_TESTE.md): lista/criação por sessão web, 4 slots grátis + 3 VIP backend, API em `htdocs`, SQL no `MistLand_Server`. MetaHuman C43/C44 preservado. Apenas desenvolvimento, sem falsa autorização do Dedicated WorldServer.
