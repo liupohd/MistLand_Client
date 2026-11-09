@@ -71,6 +71,7 @@ void SMistLandCharacterFrontEnd::Construct(const FArguments& InArgs)
     AppearanceEdited = InArgs._OnAppearanceEdited;
     CreateCharacterRequested = InArgs._OnCreateCharacter;
     EnterTestWorldRequested = InArgs._OnEnterTestWorld;
+    RefreshCharacterListRequested = InArgs._OnRefreshCharacterList;
     Appearance.BaseBodyId = FName(TEXT("Auriel_Female"));
     Appearance.FacePresetId = FName(TEXT("Face_01"));
     Appearance.BodyPresetId = FName(TEXT("Body_01"));
@@ -189,7 +190,11 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSelection()
                 Classes[FMath::Clamp(Occupied->ClassId, 0, 4)])
             : bLocked
                 ? FString::Printf(TEXT("%02d  VIP BLOQUEADO"), Index + 1)
-                : FString::Printf(TEXT("%02d  + CRIAR PERSONAGEM"), Index + 1);
+                : FString::Printf(
+                bCharacterListLoaded
+                    ? TEXT("%02d  + CRIAR PERSONAGEM")
+                    : TEXT("%02d  + CRIAR (AGUARDANDO BANCO)"),
+                Index + 1);
         const bool bSelected = !RoleId.IsEmpty() && RoleId == SelectedRoleId;
 
         Slots->AddSlot().AutoHeight().Padding(0, 0, 0, 8)
@@ -198,7 +203,9 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSelection()
             .Text(FText::FromString(RowName))
             .ContentPadding(FMargin(15.0f, 13.0f))
             .ButtonColorAndOpacity(bSelected ? Active : Inactive)
-            .IsEnabled(bCharacterListLoaded && !bLocked)
+            // Opening a creation form is safe without the list; the database
+            // still decides atomically whether the requested slot is free.
+            .IsEnabled(!bLocked)
             .OnClicked_Lambda([this, Index, RoleId]()
             {
                 if (!RoleId.IsEmpty())
@@ -279,12 +286,32 @@ TSharedRef<SWidget> SMistLandCharacterFrontEnd::BuildSelection()
     Details->AddSlot().AutoHeight().Padding(0, 0, 0, 10)
     [
         SNew(SButton)
+        .Text(FText::FromString(TEXT("RECARREGAR PERSONAGENS")))
+        .HAlign(HAlign_Center)
+        .ContentPadding(FMargin(13.0f, 10.0f))
+        .OnClicked_Lambda([this]()
+        {
+            SetServiceStatus(TEXT("Consultando personagens novamente..."));
+            RefreshCharacterListRequested.ExecuteIfBound();
+            return FReply::Handled();
+        })
+    ];
+    Details->AddSlot().AutoHeight().Padding(0, 0, 0, 10)
+    [
+        SNew(SButton)
         .Text(FText::FromString(TEXT("CRIAR OUTRO PERSONAGEM")))
         .HAlign(HAlign_Center)
         .ContentPadding(FMargin(13.0f, 10.0f))
-        .IsEnabled(bCharacterListLoaded)
+        .IsEnabled(true)
         .OnClicked_Lambda([this]()
         {
+            if (!bCharacterListLoaded)
+            {
+                PendingCreateSlot = 0;
+                OpenCreation();
+                SetServiceStatus(TEXT("Nao foi possivel verificar os slots. O servidor validara a criacao."));
+                return FReply::Handled();
+            }
             for (int32 Index = 0; Index < FreeSlots + VipSlotsUnlocked; ++Index)
             {
                 bool bOccupied = false;
@@ -928,12 +955,10 @@ void SMistLandCharacterFrontEnd::SubmitCharacterPreview()
             return;
         }
     }
-    if (!bCharacterListLoaded)
-    {
-        SetServiceStatus(TEXT("Aguarde a consulta de personagens no servidor."));
-        return;
-    }
-    SetServiceStatus(TEXT("Criando personagem no banco do jogo..."));
+    // If the earlier list request failed, still let the server attempt
+    // creation: SQL UNIQUE keys and the per-account lock enforce ownership
+    // and occupied/VIP slots. Never claim success before HTTP 201.
+    SetServiceStatus(TEXT("Solicitando criacao ao banco do jogo..."));
     CreateCharacterRequested.ExecuteIfBound(
         PendingCreateSlot, Name, SelectedClass, SelectedBody);
 }

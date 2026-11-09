@@ -39,3 +39,16 @@ MetaHuman do corpo inteiro, presets faciais e corporais, C43/C44, layouts e cont
 - Depois de concluir os sistemas gameplay, retomar MetaHuman C43/C44, mapear morphs reais e cenário 3D, reconstruindo aparência sobre o mesmo `role_id`.
 
 **Status:** arquivos publicados na main, verificação estática e GitHub; SQL/XAMPP e compilação Unreal locais não executados nesta sessão.
+
+## C45 FIX — Criação disponível mesmo se a lista apresentar 503
+
+A captura da seleção mostrou quatro slots gratuitos desativados e mensagem de banco indisponível. O problema era duplo: ausência/erro de configuração do banco de gameplay (a mensagem 503 não prova qual) e uma restrição da UI que **desativava todos os quatro slots** caso a listagem falhasse.
+
+Correções:
+- Os **4 slots gratuitos sempre abrem o formulário**, mesmo após falha de listagem; eles mostram que o banco ainda não foi consultado. Os **3 VIP permanecem bloqueados** enquanto o servidor não confirmar o direito.
+- Botão `RECARREGAR PERSONAGENS` na seleção, sem precisar sair da conta nem reiniciar o jogo.
+- O botão de criação permite tentar uma operação real mesmo sem listagem anterior; o PHP valida a sessão e o MySQL garante `UNIQUE(account_id,slot_index)`, nome único e travamento de slots VIP. A UI só confirma sucesso após HTTP 201, e recarrega a lista real.
+- Mensagens específicas para `character_migration_required`, `game_database_not_configured`, `game_database_wrong_schema`, `game_database_connection_failed`, além dos problemas com o DB de login.
+- Sem personagens falsos, sem seeds mágicas, sem acesso ao WorldServer, sem mexer em MetaHuman e Manny.
+
+**Necessário no PC:** fazer Pull de `htdocs` (C06 FIX) e do cliente; verificar as tabelas em `mistland` e `characters.local.php`. A publicação do PHP no Git não instala nem configura o MySQL local. Fechar/reabrir UE5.8 e compilar. Se continuar 503, o novo texto indica a causa provável.

@@ -539,7 +539,9 @@ void UMistLandGameInstance::ShowCharacterSelectionPreview()
         .OnCreateCharacter(FMistLandCreateCharacterRequested::CreateUObject(
             this, &UMistLandGameInstance::CreateTestCharacter))
         .OnEnterTestWorld(FMistLandEnterTestWorldRequested::CreateUObject(
-            this, &UMistLandGameInstance::EnterSelectedTestWorld));
+            this, &UMistLandGameInstance::EnterSelectedTestWorld))
+        .OnRefreshCharacterList(FMistLandRefreshCharacterListRequested::CreateUObject(
+            this, &UMistLandGameInstance::RequestCharacterList));
 
     CharacterFrontEnd = Screen;
     ReplaceFrontEndScreen(Screen);
@@ -857,8 +859,20 @@ void UMistLandGameInstance::ProcessCharacterResponse(
         Error = TEXT("Nome ou slot ja ocupado. Escolha outro.");
     else if (HttpCode == 422)
         Error = TEXT("Nome invalido: use 3 a 24 letras/numeros e _. ");
+    else if (HttpCode == 503 && Code == TEXT("character_migration_required"))
+        Error = TEXT("Tabelas de personagem ausentes. Importe MistLand_Server/sql/migrations/002_characters.sql no MySQL.");
+    else if (HttpCode == 503 && Code == TEXT("game_database_not_configured"))
+        Error = TEXT("Configure htdocs/api/mistland/characters.local.php para usar dbname=mistland.");
+    else if (HttpCode == 503 && Code == TEXT("game_database_wrong_schema"))
+        Error = TEXT("Banco errado em characters.local.php: use mistland, nao mistland_auth.");
+    else if (HttpCode == 503 && Code == TEXT("game_database_connection_failed"))
+        Error = TEXT("Nao conectou ao banco mistland. Verifique XAMPP, usuario e senha de characters.local.php.");
+    else if (HttpCode == 503 && Code == TEXT("auth_database_not_configured"))
+        Error = TEXT("Configure accounts.local.php para acessar mistland_auth.");
+    else if (HttpCode == 503 && Code == TEXT("auth_database_wrong_schema"))
+        Error = TEXT("Banco de login incorreto: accounts.local.php deve apontar para mistland_auth.");
     else if (HttpCode == 503)
-        Error = TEXT("Banco do jogo indisponivel. Instale SQL 002_characters e configure characters.local.php.");
+        Error = TEXT("API de personagem falhou. Confirme SQL 002_characters e characters.local.php; clique em Recarregar.");
     else if (HttpCode == 404)
         Error = TEXT("API character.php nao encontrada no site.");
     CharacterFrontEnd->SetServiceStatus(Error);

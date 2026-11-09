@@ -136,3 +136,6 @@ Decisão de projeto: o agachamento e as animações MoCap foram **pausados**, se
 
 ## C45 — MetaHuman pausado e personagem persistente de teste com Manny
 [C45 — criar personagem real no banco e entrar com Manny no mundo local](docs/MISTLAND_C45_MANNY_PERSONAGEM_TESTE.md): lista/criação por sessão web, 4 slots grátis + 3 VIP backend, API em `htdocs`, SQL no `MistLand_Server`. MetaHuman C43/C44 preservado. Apenas desenvolvimento, sem falsa autorização do Dedicated WorldServer.
+
+## C45 FIX — Corrigir acesso à criação após falha de DB
+[Ver C45](docs/MISTLAND_C45_MANNY_PERSONAGEM_TESTE.md): slots grátis abrem formulário sem listagem, backend é autoridade da criação; botão recarregar; mensagens exatas para falhas de configuração SQL/MySQL. Mantém MetaHuman pausado e Manny.

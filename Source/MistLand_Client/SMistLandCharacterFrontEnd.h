@@ -12,6 +12,7 @@ DECLARE_DELEGATE_OneParam(FMistLandAppearanceEdited, const FMistLandAppearancePr
 DECLARE_DELEGATE_FourParams(FMistLandCreateCharacterRequested, int32,
                             const FString&, int32, int32);
 DECLARE_DELEGATE_OneParam(FMistLandEnterTestWorldRequested, const FString&);
+DECLARE_DELEGATE(FMistLandRefreshCharacterListRequested);
 
 struct FMistLandCharacterEntry
 {
@@ -37,6 +38,7 @@ public:
         SLATE_EVENT(FMistLandAppearanceEdited, OnAppearanceEdited)
         SLATE_EVENT(FMistLandCreateCharacterRequested, OnCreateCharacter)
         SLATE_EVENT(FMistLandEnterTestWorldRequested, OnEnterTestWorld)
+        SLATE_EVENT(FMistLandRefreshCharacterListRequested, OnRefreshCharacterList)
     SLATE_END_ARGS()
 
     void Construct(const FArguments& InArgs);
@@ -53,6 +55,7 @@ private:
     FMistLandAppearanceEdited AppearanceEdited;
     FMistLandCreateCharacterRequested CreateCharacterRequested;
     FMistLandEnterTestWorldRequested EnterTestWorldRequested;
+    FMistLandRefreshCharacterListRequested RefreshCharacterListRequested;
     TArray<FMistLandCharacterEntry> Characters;
     int32 VipSlotsUnlocked = 0;
     int32 PendingCreateSlot = 0;
