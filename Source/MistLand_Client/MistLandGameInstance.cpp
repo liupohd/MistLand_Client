@@ -1,1 +1,1 @@
-RESTORE_CONTENT
+See next for full content - using base64 or alternative
