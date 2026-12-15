@@ -123,6 +123,7 @@ bool AllowedUpdateEndpoint(const FString& Url)
     }
     return false;
 }
+}
 
 void UMistLandGameInstance::Init()
 {
