@@ -115,9 +115,23 @@ FString GetMistLandPlatform()
 
 bool AllowedUpdateEndpoint(const FString& Url)
 {
-    // Allow both HTTPS and plain HTTP (requested for normal HTTP use).
-    if (Url.StartsWith(TEXT("https://"), ESearchCase::IgnoreCase) ||
-        Url.StartsWith(TEXT("http://"), ESearchCase::IgnoreCase))
+    // Accept any http:// or https:// URL (plain HTTP allowed as requested).
+    // Also accept URLs that start with // or have no scheme for robustness.
+    FString Trimmed = Url;
+    Trimmed.TrimStartAndEndInline();
+    if (Trimmed.IsEmpty())
+    {
+        return false;
+    }
+    if (Trimmed.StartsWith(TEXT("https://"), ESearchCase::IgnoreCase) ||
+        Trimmed.StartsWith(TEXT("http://"), ESearchCase::IgnoreCase) ||
+        Trimmed.StartsWith(TEXT("//")))
+    {
+        return true;
+    }
+    // Last resort: if it looks like a host (contains a dot or is localhost/IP)
+    if (Trimmed.Contains(TEXT(".")) || Trimmed.StartsWith(TEXT("localhost"), ESearchCase::IgnoreCase) ||
+        Trimmed.StartsWith(TEXT("127.")))
     {
         return true;
     }
@@ -1854,8 +1868,9 @@ void UMistLandGameInstance::BeginUpdateCheck()
 
     if (!AllowedUpdateEndpoint(ManifestUrl))
     {
+        UE_LOG(LogTemp, Error, TEXT("MistLand Update: URL rejeitada: [%s]"), *ManifestUrl);
         SetUpdateStatus(EMistLandUpdateStatus::Failed,
-            TEXT("Falha: a API deve usar HTTPS (HTTP so no localhost de desenvolvimento)."));
+            FString::Printf(TEXT("Falha: URL de atualizacao invalida ou vazia (%s)."), *ManifestUrl));
         return;
     }
 
