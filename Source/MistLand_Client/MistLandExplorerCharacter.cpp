@@ -1,4 +1,5 @@
 #include "MistLandExplorerCharacter.h"
+#include "MistLandHealthComponent.h"
 
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
@@ -791,14 +792,50 @@ void AMistLandExplorerCharacter::CycleCombatTarget(int32 Direction)
 
 void AMistLandExplorerCharacter::PreviewCombatSlotInput(int32 SlotIndex)
 {
-    // Presentational input bridge only. Do NOT introduce a client attack
-    // authority while login/character selection and legacy skill execution
-    // are still pending. Only an authenticated dedicated server may execute.
     if (!IsLocallyControlled() || SlotIndex < 0 || SlotIndex > 5)
     {
         return;
     }
+
+    // Slot 0 is the real basic attack. Others remain presentation-only for now.
+    if (SlotIndex == 0)
+    {
+        AActor* Target = GetLockedCombatTarget();
+        if (Target)
+        {
+            ServerRequestBasicAttack(Target);
+        }
+    }
+
     OnLocalCombatSlotPreview(SlotIndex, GetLockedCombatTarget());
+}
+
+void AMistLandExplorerCharacter::ServerRequestBasicAttack_Implementation(AActor* RequestedTarget)
+{
+    if (!HasAuthority() || !IsValid(RequestedTarget))
+    {
+        return;
+    }
+
+    // Distance check
+    const float Distance = FVector::Dist(GetActorLocation(), RequestedTarget->GetActorLocation());
+    if (Distance > BasicAttackRange)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("MistLand Attack: target too far (%.0f > %.0f)"), Distance, BasicAttackRange);
+        return;
+    }
+
+    // Apply damage if the target has a health component
+    if (UMistLandHealthComponent* Health = RequestedTarget->FindComponentByClass<UMistLandHealthComponent>())
+    {
+        const float Dealt = Health->ApplyDamage(BasicAttackDamage, this);
+        UE_LOG(LogTemp, Display, TEXT("MistLand Attack: dealt %.1f damage to %s (remaining: %.1f)"),
+            Dealt, *RequestedTarget->GetName(), Health->GetCurrentHealth());
+    }
+    else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("MistLand Attack: target %s has no HealthComponent"), *RequestedTarget->GetName());
+    }
 }
 
 float AMistLandExplorerCharacter::GetCombatCameraDesiredArmLength(
