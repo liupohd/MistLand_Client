@@ -66,4 +66,39 @@
 
 ---
 
-**Catálogo completo salvo. Conteúdo total disponível localmente e no repositório.**
+## 2. Culinária Regional
+
+### Norte
+- Acre: Tacacá, Baixaria
+- Amazonas: Pirarucu de casaca, Tambaqui, Tacacá
+- Pará: Tacacá, Pato no Tucupi, Maniçoba, Açaí
+- Amapá: Caldo de tucupi
+- Rondônia: Caldeirada de peixe
+- Roraima: Damurida, Pirarucu
+- Tocantins: Arroz com pequi
+
+### Nordeste
+- Bahia: Acarajé, Vatapá, Caruru, Moqueca baiana, Abará
+- Ceará: Baião de Dois, Carne de sol, Peixe na telha
+- Pernambuco: Bolo de rolo, Cartola, Sarapatel
+- Maranhão: Arroz de cuxá
+- Alagoas: Sururu
+- Paraíba: Rubacão
+- Rio Grande do Norte: Carne de sol com macaxeira
+- Sergipe: Moqueca de camarão
+- Piauí: Paçoca de carne seca
+
+### Centro-Oeste
+- Goiás: Arroz com pequi, Galinhada, Empadão goiano
+- Mato Grosso: Maria Isabel, Churrasco pantaneiro
+- Mato Grosso do Sul: Caldo de pacu, Churrasco
+- Distrito Federal: Galinhada, Churrasco
+
+### Sudeste
+- Minas Gerais: Pão de queijo, Feijão tropeiro, Frango com quiabo, Tutu
+- São Paulo: Virado à paulista, Cuscuz paulista
+- Rio de Janeiro: Feijoada
+
+---
+
+**Catálogo completo do Mundo Brasil salvo no repositório.**
