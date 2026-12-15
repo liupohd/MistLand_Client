@@ -5,6 +5,8 @@
 #include "UObject/SoftObjectPtr.h"
 #include "MistLandExplorerCharacter.generated.h"
 
+class UMistLandHealthComponent;
+
 class UCameraComponent;
 class USpringArmComponent;
 class USkeletalMesh;
@@ -84,11 +86,15 @@ public:
     void OnLocalCombatTargetChanged(AActor* NewTarget);
 
     /** 0=basic attack, 1..4=class skills, 5=ultimate.
-     * This is presentation input only. NO damage/effects/RPC until the
-     * authenticated character and original SkillBase rules are ported.
+     * Slot 0 now performs a real server-authoritative basic attack.
+     * Slots 1-5 remain presentation-only until skills are implemented.
      */
     UFUNCTION(BlueprintCallable, Category = "MistLand|Combat")
     void PreviewCombatSlotInput(int32 SlotIndex);
+
+    /** Server-authoritative basic attack. Client requests, server validates and damages. */
+    UFUNCTION(Server, Reliable)
+    void ServerRequestBasicAttack(AActor* RequestedTarget);
 
     /** HUD/animation preview ONLY. Must never change HP, MP, cooldown or
      * spawn attack effects that claim to be authoritative.
@@ -272,6 +278,14 @@ protected:
      */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat")
     FName CombatTargetTag = FName(TEXT("MistLandCombatTarget"));
+
+    /** Maximum distance for the basic attack (cm). */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat", meta = (ClampMin = "50"))
+    float BasicAttackRange = 250.0f;
+
+    /** Damage dealt by the basic attack. */
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Combat", meta = (ClampMin = "1"))
+    float BasicAttackDamage = 15.0f;
 
 private:
     /** Presentation-only target: never replicated or used for damage. */
