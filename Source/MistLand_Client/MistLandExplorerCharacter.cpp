@@ -195,6 +195,13 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
             FVector MeshLoc = MeshComp->GetRelativeLocation();
             MeshLoc.Z = FMath::FInterpTo(MeshLoc.Z, TargetMeshZ, DeltaSeconds, 12.0f);
             MeshComp->SetRelativeLocation(MeshLoc);
+
+            // Temporary code-driven crouch pose (until AnimBP is configured).
+            // Slightly rotates the mesh forward and lowers it to simulate crouching.
+            const float TargetPitch = bIsCrouched ? -25.0f : 0.0f;
+            FRotator MeshRot = MeshComp->GetRelativeRotation();
+            MeshRot.Pitch = FMath::FInterpTo(MeshRot.Pitch, TargetPitch, DeltaSeconds, 10.0f);
+            MeshComp->SetRelativeRotation(MeshRot);
         }
 
         // Target selection is local; movement strafe intent is synchronized,
