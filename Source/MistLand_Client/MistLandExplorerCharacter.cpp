@@ -1,4 +1,5 @@
 #include "MistLandExplorerCharacter.h"
+#include "MistLandInventoryComponent.h"
 #include "MistLandHealthComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -74,6 +75,8 @@ AMistLandExplorerCharacter::AMistLandExplorerCharacter()
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->bUsePawnControlRotation = false;
     FollowCamera->SetFieldOfView(NormalCameraFov);
+
+    Inventory = CreateDefaultSubobject<UMistLandInventoryComponent>(TEXT("Inventory"));
 }
 
 void AMistLandExplorerCharacter::BeginPlay()
