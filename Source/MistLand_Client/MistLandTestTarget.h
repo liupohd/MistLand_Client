@@ -4,6 +4,8 @@
 #include "GameFramework/Actor.h"
 #include "MistLandTestTarget.generated.h"
 
+class UMistLandHealthComponent;
+
 UCLASS()
 class MISTLAND_CLIENT_API AMistLandTestTarget : public AActor
 {
@@ -17,4 +19,7 @@ protected:
 
     UPROPERTY(VisibleAnywhere)
     TObjectPtr<UStaticMeshComponent> Mesh;
+
+    UPROPERTY(VisibleAnywhere)
+    TObjectPtr<UMistLandHealthComponent> Health;
 };
