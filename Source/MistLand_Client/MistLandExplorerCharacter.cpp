@@ -1,4 +1,5 @@
 #include "MistLandExplorerCharacter.h"
+#include "MistLandLocomotionAnimInstance.h"
 #include "MistLandHealthComponent.h"
 
 #include "Animation/AnimInstance.h"
@@ -132,6 +133,11 @@ void AMistLandExplorerCharacter::BeginPlay()
         if (UClass* TemporaryAnimClass = PreviewCharacterAnimClass.LoadSynchronous())
         {
             CharacterMeshComponent->SetAnimInstanceClass(TemporaryAnimClass);
+        }
+        else if (UClass* MistLandAnimClass = UMistLandLocomotionAnimInstance::StaticClass())
+        {
+            // Use the C++ AnimInstance that supports crouch state.
+            CharacterMeshComponent->SetAnimInstanceClass(MistLandAnimClass);
         }
         else
         {
