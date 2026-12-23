@@ -1,5 +1,4 @@
 #include "MistLandExplorerCharacter.h"
-#include "MistLandLocomotionAnimInstance.h"
 #include "MistLandHealthComponent.h"
 
 #include "Animation/AnimInstance.h"
@@ -134,14 +133,9 @@ void AMistLandExplorerCharacter::BeginPlay()
         {
             CharacterMeshComponent->SetAnimInstanceClass(TemporaryAnimClass);
         }
-        else if (UClass* MistLandAnimClass = UMistLandLocomotionAnimInstance::StaticClass())
-        {
-            // Use the C++ AnimInstance that supports crouch state.
-            CharacterMeshComponent->SetAnimInstanceClass(MistLandAnimClass);
-        }
         else
         {
-            // Preserve the current Manny when no custom AnimBP exists.
+            // Use the Manny AnimBP so the character has a proper standing pose.
             UClass* DefaultAnimClass = TSoftClassPtr<UAnimInstance>(
                 FSoftObjectPath(TEXT(
                     "/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed.ABP_Unarmed_C"))
