@@ -4,8 +4,6 @@
 #include "GameFramework/GameModeBase.h"
 #include "MistLandInventoryGameMode.generated.h"
 
-class UMistLandInventoryUI;
-
 UCLASS()
 class MISTLAND_CLIENT_API AMistLandInventoryGameMode : public AGameModeBase
 {
@@ -22,13 +20,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Inventory")
 	void ToggleInventory();
 
-	UPROPERTY(EditDefaultsOnly, Category="UI")
-	TSubclassOf<UMistLandInventoryUI> InventoryUIClass;
-
 private:
 	UPROPERTY()
-	UMistLandInventoryUI* InventoryUI;
+	class UMistLandInventoryComponent* CurrentInventory;
 
 	UPROPERTY()
-	class UMistLandInventoryComponent* CurrentInventory;
+	class AMistLandInventoryHUD* InventoryHUD;
 };

@@ -1,11 +1,11 @@
 #include "MistLandInventoryGameMode.h"
 #include "MistLandInventoryComponent.h"
-#include "MistLandInventoryUI.h"
+#include "MistLandInventoryHUD.h"
 #include "GameFramework/Pawn.h"
-#include "Blueprint/UserWidget.h"
 
 AMistLandInventoryGameMode::AMistLandInventoryGameMode()
 {
+	HUDClass = AMistLandInventoryHUD::StaticClass();
 }
 
 void AMistLandInventoryGameMode::BeginPlay()
@@ -20,6 +20,7 @@ void AMistLandInventoryGameMode::BeginPlay()
 			{
 				SetupInventoryForPawn(Pawn);
 			}
+			InventoryHUD = Cast<AMistLandInventoryHUD>(PC->GetHUD());
 		}
 	}
 }
@@ -42,34 +43,18 @@ void AMistLandInventoryGameMode::SetupInventoryForPawn(APawn* Pawn)
 	CurrentInventory->Gold = 1000;
 	CurrentInventory->Coin = 500;
 
+	if (InventoryHUD)
+	{
+		InventoryHUD->SetInventory(CurrentInventory);
+	}
+
 	UE_LOG(LogTemp, Log, TEXT("Inventory ready for %s"), *Pawn->GetName());
 }
 
 void AMistLandInventoryGameMode::ToggleInventory()
 {
-	if (!CurrentInventory) return;
-
-	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	if (!PC) return;
-
-	if (InventoryUI && InventoryUI->IsInViewport())
+	if (InventoryHUD)
 	{
-		InventoryUI->RemoveFromParent();
-		PC->SetShowMouseCursor(false);
-		PC->SetInputMode(FInputModeGameOnly());
-	}
-	else
-	{
-		if (!InventoryUI && InventoryUIClass)
-		{
-			InventoryUI = CreateWidget<UMistLandInventoryUI>(PC, InventoryUIClass);
-		}
-		if (InventoryUI)
-		{
-			InventoryUI->SetInventory(CurrentInventory);
-			InventoryUI->AddToViewport();
-			PC->SetShowMouseCursor(true);
-			PC->SetInputMode(FInputModeGameAndUI());
-		}
+		InventoryHUD->ToggleInventory();
 	}
 }
