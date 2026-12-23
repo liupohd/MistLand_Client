@@ -3,12 +3,27 @@
 #include "MistLandExplorerCharacter.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequenceBase.h"
+#include "UObject/SoftObjectPath.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 void UMistLandLocomotionAnimInstance::NativeInitializeAnimation()
 {
     Super::NativeInitializeAnimation();
     ResetLocomotionState();
+
+    // Try to load default mannequin crouch animations if not assigned.
+    if (!CrouchIdleSequence)
+    {
+        CrouchIdleSequence = TSoftObjectPtr<UAnimSequenceBase>(
+            FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Crouch/MM_Crouch_Idle.MM_Crouch_Idle"))
+        ).LoadSynchronous();
+    }
+    if (!CrouchWalkSequence)
+    {
+        CrouchWalkSequence = TSoftObjectPtr<UAnimSequenceBase>(
+            FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Crouch/MM_Crouch_Walk_Fwd.MM_Crouch_Walk_Fwd"))
+        ).LoadSynchronous();
+    }
 }
 
 void UMistLandLocomotionAnimInstance::ResetLocomotionState()
