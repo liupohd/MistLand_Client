@@ -1,6 +1,7 @@
 #include "MistLandInventoryGameMode.h"
 #include "MistLandInventoryComponent.h"
 #include "MistLandInventoryHUD.h"
+#include "MistLandInventoryInput.h"
 #include "GameFramework/Pawn.h"
 
 AMistLandInventoryGameMode::AMistLandInventoryGameMode()
@@ -37,6 +38,14 @@ void AMistLandInventoryGameMode::SetupInventoryForPawn(APawn* Pawn)
 		Pawn->AddInstanceComponent(CurrentInventory);
 	}
 
+	UMistLandInventoryInput* Input = Pawn->FindComponentByClass<UMistLandInventoryInput>();
+	if (!Input)
+	{
+		Input = NewObject<UMistLandInventoryInput>(Pawn, TEXT("InventoryInput"));
+		Input->RegisterComponent();
+		Pawn->AddInstanceComponent(Input);
+	}
+
 	CurrentInventory->AddToBag(1001, 10);
 	CurrentInventory->AddToBag(1002, 5, true);
 	CurrentInventory->AddToBag(2001, 1);
@@ -48,7 +57,7 @@ void AMistLandInventoryGameMode::SetupInventoryForPawn(APawn* Pawn)
 		InventoryHUD->SetInventory(CurrentInventory);
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("Inventory ready for %s"), *Pawn->GetName());
+	UE_LOG(LogTemp, Log, TEXT("Inventory ready. Press I to open."));
 }
 
 void AMistLandInventoryGameMode::ToggleInventory()
