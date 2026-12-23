@@ -186,6 +186,17 @@ void AMistLandExplorerCharacter::Tick(float DeltaSeconds)
             CameraBoom->SocketOffset.Z, TargetSocketHeight,
             DeltaSeconds, CrouchCameraBlendSpeed);
 
+        // Keep the mesh feet on the ground when the capsule shrinks.
+        if (USkeletalMeshComponent* MeshComp = GetMesh())
+        {
+            const float NormalMeshZ = -89.0f;
+            const float CrouchMeshZ = -55.0f;
+            const float TargetMeshZ = bIsCrouched ? CrouchMeshZ : NormalMeshZ;
+            FVector MeshLoc = MeshComp->GetRelativeLocation();
+            MeshLoc.Z = FMath::FInterpTo(MeshLoc.Z, TargetMeshZ, DeltaSeconds, 12.0f);
+            MeshComp->SetRelativeLocation(MeshLoc);
+        }
+
         // Target selection is local; movement strafe intent is synchronized,
         // but a lock-on actor is NEVER accepted as proof of a valid combat hit.
         if (bLocalCombatLockRequested)
