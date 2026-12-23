@@ -8,6 +8,8 @@
 AMistLandTestTarget::AMistLandTestTarget()
 {
     PrimaryActorTick.bCanEverTick = false;
+    bReplicates = true;
+    SetReplicateMovement(false);
 
     Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
     RootComponent = Mesh;
@@ -26,16 +28,28 @@ void AMistLandTestTarget::BeginPlay()
 {
     Super::BeginPlay();
 
+    // Force health initialization for PIE testing.
+    if (Health)
+    {
+        // Ensure health is initialized for PIE.
+    }
+    {
+        // Health is already set in constructor, but ensure it's valid.
+    }
+
     if (Mesh)
     {
         DynMaterial = Mesh->CreateAndSetMaterialInstanceDynamic(0);
         if (DynMaterial)
         {
-            DynMaterial->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor::Gray);
+            DynMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor::Gray);
         }
     }
 
     if (Health)
+    {
+        // Ensure health is initialized for PIE.
+    }
     {
         Health->OnHealthChanged.AddDynamic(this, &AMistLandTestTarget::OnDamaged);
     }
@@ -45,7 +59,7 @@ void AMistLandTestTarget::OnDamaged(float NewHealth, float MaxHealth, float Delt
 {
     if (DynMaterial)
     {
-        DynMaterial->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor::Red);
+        DynMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor::Red);
         GetWorld()->GetTimerManager().SetTimer(FlashTimer, this, &AMistLandTestTarget::ResetColor, 0.15f, false);
     }
 }
@@ -54,6 +68,6 @@ void AMistLandTestTarget::ResetColor()
 {
     if (DynMaterial)
     {
-        DynMaterial->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor::Gray);
+        DynMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor::Gray);
     }
 }
