@@ -12,6 +12,8 @@ void UMistLandInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimePro
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(UMistLandInventoryComponent, Bag);
     DOREPLIFETIME(UMistLandInventoryComponent, Storage);
+    DOREPLIFETIME(UMistLandInventoryComponent, Equipment);
+    DOREPLIFETIME(UMistLandInventoryComponent, Currencies);
 }
 
 bool UMistLandInventoryComponent::AddToBag(int32 ItemId, int32 Amount, int32 Bind)
@@ -122,6 +124,84 @@ bool UMistLandInventoryComponent::MoveStorageToBag(int32 StorageIndex)
     Storage.RemoveAt(StorageIndex);
     OnInventoryChanged.Broadcast();
     return true;
+}
+
+bool UMistLandInventoryComponent::EquipItem(int32 BagIndex, int32 EquipSlot)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || !Bag.IsValidIndex(BagIndex) || EquipSlot < 0 || EquipSlot >= 11)
+    {
+        return false;
+    }
+
+    // Ensure equipment array is sized.
+    if (Equipment.Num() < 11)
+    {
+        Equipment.SetNum(11);
+    }
+
+    // Swap if slot is occupied.
+    FMistLandItemSlot Temp = Equipment[EquipSlot];
+    Equipment[EquipSlot] = Bag[BagIndex];
+    if (Temp.IsEmpty())
+    {
+        Bag.RemoveAt(BagIndex);
+    }
+    else
+    {
+        Bag[BagIndex] = Temp;
+    }
+    OnInventoryChanged.Broadcast();
+    return true;
+}
+
+bool UMistLandInventoryComponent::UnequipItem(int32 EquipSlot)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || EquipSlot < 0 || EquipSlot >= Equipment.Num())
+    {
+        return false;
+    }
+    if (Equipment[EquipSlot].IsEmpty() || Bag.Num() >= BagMaxSlots)
+    {
+        return false;
+    }
+
+    Bag.Add(Equipment[EquipSlot]);
+    Equipment[EquipSlot] = FMistLandItemSlot();
+    OnInventoryChanged.Broadcast();
+    return true;
+}
+
+void UMistLandInventoryComponent::AddCurrency(int32 Type, int64 Amount)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority() || Type < 0 || Type > 3 || Amount == 0)
+    {
+        return;
+    }
+    if (Currencies.Num() < 4)
+    {
+        Currencies.SetNum(4);
+    }
+    Currencies[Type] = FMath::Max(0LL, Currencies[Type] + Amount);
+    OnInventoryChanged.Broadcast();
+}
+
+int64 UMistLandInventoryComponent::GetCurrency(int32 Type) const
+{
+    if (Type < 0 || Type >= Currencies.Num())
+    {
+        return 0;
+    }
+    return Currencies[Type];
+}
+
+void UMistLandInventoryComponent::OnRep_Equipment()
+{
+    OnInventoryChanged.Broadcast();
+}
+
+void UMistLandInventoryComponent::OnRep_Currencies()
+{
+    OnInventoryChanged.Broadcast();
 }
 
 int32 UMistLandInventoryComponent::FindBagSlot(int32 ItemId, int32 Bind) const
