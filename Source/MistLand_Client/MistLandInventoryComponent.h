@@ -39,6 +39,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FMistLandInventoryChanged);
  * Bag: 100 default / 750 max
  * Storage: 20 default / 750 max
  * Equipment: 11 slots
+ * Currencies: gold, gold_bind, coin, coin_bind
  */
 UCLASS(ClassGroup=(MistLand), meta=(BlueprintSpawnableComponent))
 class MISTLAND_CLIENT_API UMistLandInventoryComponent : public UActorComponent
@@ -71,6 +72,23 @@ public:
     UFUNCTION(BlueprintPure, Category = "MistLand|Inventory|Storage")
     const TArray<FMistLandItemSlot>& GetStorage() const { return Storage; }
 
+    // --- Equipment (11 slots) ---
+    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Equipment")
+    bool EquipItem(int32 BagIndex, int32 EquipSlot);
+
+    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Equipment")
+    bool UnequipItem(int32 EquipSlot);
+
+    UFUNCTION(BlueprintPure, Category = "MistLand|Inventory|Equipment")
+    const TArray<FMistLandItemSlot>& GetEquipment() const { return Equipment; }
+
+    // --- Currencies ---
+    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Currency")
+    void AddCurrency(int32 Type, int64 Amount);
+
+    UFUNCTION(BlueprintPure, Category = "MistLand|Inventory|Currency")
+    int64 GetCurrency(int32 Type) const;
+
     UPROPERTY(BlueprintAssignable, Category = "MistLand|Inventory")
     FMistLandInventoryChanged OnInventoryChanged;
 
@@ -82,17 +100,37 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "MistLand|Inventory")
     int32 StorageMaxSlots = 20;
 
+    UPROPERTY(EditDefaultsOnly, Category = "MistLand|Inventory")
+    int32 BagAbsoluteMax = 750;
+
+    UPROPERTY(EditDefaultsOnly, Category = "MistLand|Inventory")
+    int32 StorageAbsoluteMax = 750;
+
     UPROPERTY(ReplicatedUsing = OnRep_Bag)
     TArray<FMistLandItemSlot> Bag;
 
     UPROPERTY(ReplicatedUsing = OnRep_Storage)
     TArray<FMistLandItemSlot> Storage;
 
+    /** 11 equipment slots. */
+    UPROPERTY(ReplicatedUsing = OnRep_Equipment)
+    TArray<FMistLandItemSlot> Equipment;
+
+    /** 0=gold, 1=gold_bind, 2=coin, 3=coin_bind */
+    UPROPERTY(ReplicatedUsing = OnRep_Currencies)
+    TArray<int64> Currencies;
+
     UFUNCTION()
     void OnRep_Bag();
 
     UFUNCTION()
     void OnRep_Storage();
+
+    UFUNCTION()
+    void OnRep_Equipment();
+
+    UFUNCTION()
+    void OnRep_Currencies();
 
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
