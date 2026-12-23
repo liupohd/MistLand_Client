@@ -217,3 +217,43 @@ void AMistLandWorldGameMode::MaintainWorldRegistration()
         bWorldRegistered = false;
     }
 }
+
+void AMistLandWorldGameMode::RestartPlayer(AController* NewPlayer)
+{
+    if (!NewPlayer)
+    {
+        return;
+    }
+
+    // If the map already has a PlayerStart, use the normal path.
+    if (AActor* StartSpot = FindPlayerStart(NewPlayer))
+    {
+        Super::RestartPlayer(NewPlayer);
+        return;
+    }
+
+    // No PlayerStart found: spawn via code at a fixed location.
+    if (!DefaultPawnClass)
+    {
+        return;
+    }
+
+    FActorSpawnParameters SpawnParams;
+    SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+    const FVector SpawnLocation = GetFallbackSpawnLocation();
+    const FRotator SpawnRotation = FRotator::ZeroRotator;
+
+    APawn* NewPawn = GetWorld()->SpawnActor<APawn>(DefaultPawnClass, SpawnLocation, SpawnRotation, SpawnParams);
+    if (NewPawn)
+    {
+        NewPlayer->Possess(NewPawn);
+        UE_LOG(LogTemp, Display, TEXT("MistLand: personagem spawnado via codigo em %s"), *SpawnLocation.ToString());
+    }
+}
+
+FVector AMistLandWorldGameMode::GetFallbackSpawnLocation() const
+{
+    // Slightly above the origin so the capsule doesn't clip into the floor.
+    return FVector(0.0f, 0.0f, 120.0f);
+}
