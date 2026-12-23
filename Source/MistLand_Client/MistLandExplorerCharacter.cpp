@@ -1,5 +1,7 @@
 #include "MistLandExplorerCharacter.h"
 #include "MistLandHealthComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
@@ -860,6 +862,15 @@ void AMistLandExplorerCharacter::ServerRequestBasicAttack_Implementation(AActor*
         const float Dealt = Health->ApplyDamage(BasicAttackDamage, this);
         UE_LOG(LogTemp, Display, TEXT("MistLand Attack: dealt %.1f to %s (remaining: %.1f)"),
             Dealt, *BestTarget->GetName(), Health->GetCurrentHealth());
+    }
+
+    // Always flash the target for visual feedback (PIE testing).
+    if (UStaticMeshComponent* Mesh = BestTarget->FindComponentByClass<UStaticMeshComponent>())
+    {
+        if (UMaterialInstanceDynamic* Mat = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+        {
+            Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor::Red);
+        }
     }
 }
 
