@@ -864,13 +864,19 @@ void AMistLandExplorerCharacter::ServerRequestBasicAttack_Implementation(AActor*
             Dealt, *BestTarget->GetName(), Health->GetCurrentHealth());
     }
 
-    // Always flash the target for visual feedback (PIE testing).
+    // Visual punch: scale the target briefly when hit.
     if (UStaticMeshComponent* TargetMesh = BestTarget->FindComponentByClass<UStaticMeshComponent>())
     {
-        if (UMaterialInstanceDynamic* Mat = TargetMesh->CreateAndSetMaterialInstanceDynamic(0))
+        TargetMesh->SetWorldScale3D(FVector(1.3f));
+        // Reset scale after a short delay via a timer on the target.
+        FTimerHandle Timer;
+        BestTarget->GetWorld()->GetTimerManager().SetTimer(Timer, [TargetMesh]()
         {
-            Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor::Red);
-        }
+            if (IsValid(TargetMesh))
+            {
+                TargetMesh->SetWorldScale3D(FVector(1.0f));
+            }
+        }, 0.12f, false);
     }
 }
 
