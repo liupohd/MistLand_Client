@@ -3,235 +3,164 @@
 
 UMistLandInventoryComponent::UMistLandInventoryComponent()
 {
-    SetIsReplicatedByDefault(true);
-    PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+
+	BagSlots.SetNum(DefaultBagSlots);
+	StorageSlots.SetNum(DefaultStorageSlots);
+	EquipmentSlots.SetNum(EquipmentSlotCount);
+}
+
+void UMistLandInventoryComponent::BeginPlay()
+{
+	Super::BeginPlay();
 }
 
 void UMistLandInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-    Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-    DOREPLIFETIME(UMistLandInventoryComponent, Bag);
-    DOREPLIFETIME(UMistLandInventoryComponent, Storage);
-    DOREPLIFETIME(UMistLandInventoryComponent, Equipment);
-    DOREPLIFETIME(UMistLandInventoryComponent, Currencies);
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(UMistLandInventoryComponent, BagSlots);
+	DOREPLIFETIME(UMistLandInventoryComponent, StorageSlots);
+	DOREPLIFETIME(UMistLandInventoryComponent, EquipmentSlots);
+	DOREPLIFETIME(UMistLandInventoryComponent, Gold);
+	DOREPLIFETIME(UMistLandInventoryComponent, GoldBind);
+	DOREPLIFETIME(UMistLandInventoryComponent, Coin);
+	DOREPLIFETIME(UMistLandInventoryComponent, CoinBind);
 }
 
-bool UMistLandInventoryComponent::AddToBag(int32 ItemId, int32 Amount, int32 Bind)
+bool UMistLandInventoryComponent::AddToBag(int32 ItemId, int32 Count, bool bBind)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || ItemId <= 0 || Amount <= 0)
-    {
-        return false;
-    }
+	if (ItemId <= 0 || Count <= 0) return false;
 
-    // Try to stack into an existing slot with the same bind state.
-    const int32 Existing = FindBagSlot(ItemId, Bind);
-    if (Existing != INDEX_NONE)
-    {
-        Bag[Existing].Count += Amount;
-        OnInventoryChanged.Broadcast();
-        return true;
-    }
+	int32 StackSlot = FindStackableSlot(ItemId, bBind);
+	if (StackSlot >= 0)
+	{
+		BagSlots[StackSlot].Count += Count;
+		return true;
+	}
 
-    // New slot.
-    const int32 Empty = FindEmptyBagSlot();
-    if (Empty == INDEX_NONE)
-    {
-        return false;
-    }
+	int32 EmptySlot = FindEmptyBagSlot();
+	if (EmptySlot < 0) return false;
 
-    FMistLandItemSlot NewSlot;
-    NewSlot.ItemId = ItemId;
-    NewSlot.Count = Amount;
-    NewSlot.Bind = Bind;
-    Bag.Add(NewSlot);
-    OnInventoryChanged.Broadcast();
-    return true;
+	BagSlots[EmptySlot].ItemId = ItemId;
+	BagSlots[EmptySlot].Count = Count;
+	BagSlots[EmptySlot].bBind = bBind;
+	return true;
 }
 
-bool UMistLandInventoryComponent::RemoveFromBag(int32 ItemId, int32 Amount)
+bool UMistLandInventoryComponent::RemoveFromBag(int32 SlotIndex, int32 Count)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || ItemId <= 0 || Amount <= 0)
-    {
-        return false;
-    }
+	if (!BagSlots.IsValidIndex(SlotIndex)) return false;
+	if (BagSlots[SlotIndex].IsEmpty()) return false;
+	if (BagSlots[SlotIndex].Count < Count) return false;
 
-    int32 Remaining = Amount;
-    for (int32 Index = Bag.Num() - 1; Index >= 0 && Remaining > 0; --Index)
-    {
-        FMistLandItemSlot& Slot = Bag[Index];
-        if (Slot.ItemId == ItemId)
-        {
-            const int32 Take = FMath::Min(Slot.Count, Remaining);
-            Slot.Count -= Take;
-            Remaining -= Take;
-            if (Slot.Count <= 0)
-            {
-                Bag.RemoveAt(Index);
-            }
-        }
-    }
-
-    if (Remaining < Amount)
-    {
-        OnInventoryChanged.Broadcast();
-        return Remaining == 0;
-    }
-    return false;
-}
-
-int32 UMistLandInventoryComponent::GetBagItemCount(int32 ItemId) const
-{
-    int32 Total = 0;
-    for (const FMistLandItemSlot& Slot : Bag)
-    {
-        if (Slot.ItemId == ItemId)
-        {
-            Total += Slot.Count;
-        }
-    }
-    return Total;
+	BagSlots[SlotIndex].Count -= Count;
+	if (BagSlots[SlotIndex].Count <= 0)
+	{
+		BagSlots[SlotIndex] = FInventoryItem();
+	}
+	return true;
 }
 
 bool UMistLandInventoryComponent::MoveBagToStorage(int32 BagIndex)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || !Bag.IsValidIndex(BagIndex))
-    {
-        return false;
-    }
-    if (Storage.Num() >= StorageMaxSlots)
-    {
-        return false;
-    }
+	if (!BagSlots.IsValidIndex(BagIndex)) return false;
+	if (BagSlots[BagIndex].IsEmpty()) return false;
 
-    Storage.Add(Bag[BagIndex]);
-    Bag.RemoveAt(BagIndex);
-    OnInventoryChanged.Broadcast();
-    return true;
+	int32 EmptyStorage = -1;
+	for (int32 i = 0; i < StorageSlots.Num(); ++i)
+	{
+		if (StorageSlots[i].IsEmpty())
+		{
+			EmptyStorage = i;
+			break;
+		}
+	}
+	if (EmptyStorage < 0) return false;
+
+	StorageSlots[EmptyStorage] = BagSlots[BagIndex];
+	BagSlots[BagIndex] = FInventoryItem();
+	return true;
 }
 
 bool UMistLandInventoryComponent::MoveStorageToBag(int32 StorageIndex)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || !Storage.IsValidIndex(StorageIndex))
-    {
-        return false;
-    }
-    if (Bag.Num() >= BagMaxSlots)
-    {
-        return false;
-    }
+	if (!StorageSlots.IsValidIndex(StorageIndex)) return false;
+	if (StorageSlots[StorageIndex].IsEmpty()) return false;
 
-    Bag.Add(Storage[StorageIndex]);
-    Storage.RemoveAt(StorageIndex);
-    OnInventoryChanged.Broadcast();
-    return true;
+	int32 EmptyBag = FindEmptyBagSlot();
+	if (EmptyBag < 0) return false;
+
+	BagSlots[EmptyBag] = StorageSlots[StorageIndex];
+	StorageSlots[StorageIndex] = FInventoryItem();
+	return true;
 }
 
 bool UMistLandInventoryComponent::EquipItem(int32 BagIndex, int32 EquipSlot)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || !Bag.IsValidIndex(BagIndex) || EquipSlot < 0 || EquipSlot >= 11)
-    {
-        return false;
-    }
+	if (!BagSlots.IsValidIndex(BagIndex)) return false;
+	if (!EquipmentSlots.IsValidIndex(EquipSlot)) return false;
+	if (BagSlots[BagIndex].IsEmpty()) return false;
 
-    // Ensure equipment array is sized.
-    if (Equipment.Num() < 11)
-    {
-        Equipment.SetNum(11);
-    }
-
-    // Swap if slot is occupied.
-    FMistLandItemSlot Temp = Equipment[EquipSlot];
-    Equipment[EquipSlot] = Bag[BagIndex];
-    if (Temp.IsEmpty())
-    {
-        Bag.RemoveAt(BagIndex);
-    }
-    else
-    {
-        Bag[BagIndex] = Temp;
-    }
-    OnInventoryChanged.Broadcast();
-    return true;
+	if (!EquipmentSlots[EquipSlot].IsEmpty())
+	{
+		FInventoryItem Temp = EquipmentSlots[EquipSlot];
+		EquipmentSlots[EquipSlot] = BagSlots[BagIndex];
+		BagSlots[BagIndex] = Temp;
+	}
+	else
+	{
+		EquipmentSlots[EquipSlot] = BagSlots[BagIndex];
+		BagSlots[BagIndex] = FInventoryItem();
+	}
+	return true;
 }
 
 bool UMistLandInventoryComponent::UnequipItem(int32 EquipSlot)
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || EquipSlot < 0 || EquipSlot >= Equipment.Num())
-    {
-        return false;
-    }
-    if (Equipment[EquipSlot].IsEmpty() || Bag.Num() >= BagMaxSlots)
-    {
-        return false;
-    }
+	if (!EquipmentSlots.IsValidIndex(EquipSlot)) return false;
+	if (EquipmentSlots[EquipSlot].IsEmpty()) return false;
 
-    Bag.Add(Equipment[EquipSlot]);
-    Equipment[EquipSlot] = FMistLandItemSlot();
-    OnInventoryChanged.Broadcast();
-    return true;
+	int32 EmptyBag = FindEmptyBagSlot();
+	if (EmptyBag < 0) return false;
+
+	BagSlots[EmptyBag] = EquipmentSlots[EquipSlot];
+	EquipmentSlots[EquipSlot] = FInventoryItem();
+	return true;
 }
 
-void UMistLandInventoryComponent::AddCurrency(int32 Type, int64 Amount)
+TArray<FInventoryItem> UMistLandInventoryComponent::GetItemsByTab(EItemTab Tab) const
 {
-    if (!GetOwner() || !GetOwner()->HasAuthority() || Type < 0 || Type > 3 || Amount == 0)
-    {
-        return;
-    }
-    if (Currencies.Num() < 4)
-    {
-        Currencies.SetNum(4);
-    }
-    Currencies[Type] = FMath::Max(0LL, Currencies[Type] + Amount);
-    OnInventoryChanged.Broadcast();
-}
-
-int64 UMistLandInventoryComponent::GetCurrency(int32 Type) const
-{
-    if (Type < 0 || Type >= Currencies.Num())
-    {
-        return 0;
-    }
-    return Currencies[Type];
-}
-
-void UMistLandInventoryComponent::OnRep_Equipment()
-{
-    OnInventoryChanged.Broadcast();
-}
-
-void UMistLandInventoryComponent::OnRep_Currencies()
-{
-    OnInventoryChanged.Broadcast();
-}
-
-int32 UMistLandInventoryComponent::FindBagSlot(int32 ItemId, int32 Bind) const
-{
-    for (int32 Index = 0; Index < Bag.Num(); ++Index)
-    {
-        if (Bag[Index].ItemId == ItemId && Bag[Index].Bind == Bind)
-        {
-            return Index;
-        }
-    }
-    return INDEX_NONE;
+	TArray<FInventoryItem> Result;
+	for (const FInventoryItem& Item : BagSlots)
+	{
+		if (Item.IsEmpty()) continue;
+		if (Tab == EItemTab::All)
+		{
+			Result.Add(Item);
+		}
+	}
+	return Result;
 }
 
 int32 UMistLandInventoryComponent::FindEmptyBagSlot() const
 {
-    return Bag.Num() < BagMaxSlots ? Bag.Num() : INDEX_NONE;
+	for (int32 i = 0; i < BagSlots.Num(); ++i)
+	{
+		if (BagSlots[i].IsEmpty()) return i;
+	}
+	return -1;
 }
 
-int32 UMistLandInventoryComponent::FindEmptyStorageSlot() const
+int32 UMistLandInventoryComponent::FindStackableSlot(int32 ItemId, bool bBind) const
 {
-    return Storage.Num() < StorageMaxSlots ? Storage.Num() : INDEX_NONE;
-}
-
-void UMistLandInventoryComponent::OnRep_Bag()
-{
-    OnInventoryChanged.Broadcast();
-}
-
-void UMistLandInventoryComponent::OnRep_Storage()
-{
-    OnInventoryChanged.Broadcast();
+	for (int32 i = 0; i < BagSlots.Num(); ++i)
+	{
+		if (BagSlots[i].ItemId == ItemId && BagSlots[i].bBind == bBind && BagSlots[i].Count > 0)
+		{
+			return i;
+		}
+	}
+	return -1;
 }

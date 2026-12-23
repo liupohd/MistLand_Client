@@ -4,138 +4,105 @@
 #include "Components/ActorComponent.h"
 #include "MistLandInventoryComponent.generated.h"
 
-/** Original MistLand item slot. Matches the old ItemGridData structure. */
-USTRUCT(BlueprintType)
-struct FMistLandItemSlot
+UENUM(BlueprintType)
+enum class EItemTab : uint8
 {
-    GENERATED_BODY()
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite)
-    int32 ItemId = 0;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite)
-    int32 Count = 0;
-
-    /** 0 = unbound, 1 = bound. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite)
-    int32 Bind = 0;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite)
-    int32 HasParam = 0;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite)
-    int64 InvalidTime = 0;
-
-    UPROPERTY(EditAnywhere, BlueprintReadWrite)
-    int32 GoldPrice = 0;
-
-    bool IsEmpty() const { return ItemId <= 0 || Count <= 0; }
+	All,
+	Equipment,
+	Consumable,
+	Material
 };
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FMistLandInventoryChanged);
+USTRUCT(BlueprintType)
+struct FInventoryItem
+{
+	GENERATED_BODY()
 
-/**
- * Inventory matching the original MistLand knapsack layout.
- * Bag: 100 default / 750 max
- * Storage: 20 default / 750 max
- * Equipment: 11 slots
- * Currencies: gold, gold_bind, coin, coin_bind
- */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 ItemId = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Count = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bBind = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bHasParam = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int64 InvalidTime = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 GoldPrice = 0;
+
+	bool IsValid() const { return ItemId > 0 && Count > 0; }
+	bool IsEmpty() const { return !IsValid(); }
+};
+
 UCLASS(ClassGroup=(MistLand), meta=(BlueprintSpawnableComponent))
 class MISTLAND_CLIENT_API UMistLandInventoryComponent : public UActorComponent
 {
-    GENERATED_BODY()
+	GENERATED_BODY()
 
 public:
-    UMistLandInventoryComponent();
+	UMistLandInventoryComponent();
 
-    // --- Bag (backpack) ---
-    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Bag")
-    bool AddToBag(int32 ItemId, int32 Amount = 1, int32 Bind = 0);
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Inventory")
+	TArray<FInventoryItem> BagSlots;
 
-    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Bag")
-    bool RemoveFromBag(int32 ItemId, int32 Amount = 1);
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Inventory")
+	TArray<FInventoryItem> StorageSlots;
 
-    UFUNCTION(BlueprintPure, Category = "MistLand|Inventory|Bag")
-    int32 GetBagItemCount(int32 ItemId) const;
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Inventory")
+	TArray<FInventoryItem> EquipmentSlots;
 
-    UFUNCTION(BlueprintPure, Category = "MistLand|Inventory|Bag")
-    const TArray<FMistLandItemSlot>& GetBag() const { return Bag; }
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Inventory")
+	int64 Gold = 0;
 
-    // --- Storage (warehouse) ---
-    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Storage")
-    bool MoveBagToStorage(int32 BagIndex);
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Inventory")
+	int64 GoldBind = 0;
 
-    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Storage")
-    bool MoveStorageToBag(int32 StorageIndex);
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Inventory")
+	int64 Coin = 0;
 
-    UFUNCTION(BlueprintPure, Category = "MistLand|Inventory|Storage")
-    const TArray<FMistLandItemSlot>& GetStorage() const { return Storage; }
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Inventory")
+	int64 CoinBind = 0;
 
-    // --- Equipment (11 slots) ---
-    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Equipment")
-    bool EquipItem(int32 BagIndex, int32 EquipSlot);
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	bool AddToBag(int32 ItemId, int32 Count, bool bBind = false);
 
-    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Equipment")
-    bool UnequipItem(int32 EquipSlot);
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	bool RemoveFromBag(int32 SlotIndex, int32 Count);
 
-    UFUNCTION(BlueprintPure, Category = "MistLand|Inventory|Equipment")
-    const TArray<FMistLandItemSlot>& GetEquipment() const { return Equipment; }
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	bool MoveBagToStorage(int32 BagIndex);
 
-    // --- Currencies ---
-    UFUNCTION(BlueprintCallable, Category = "MistLand|Inventory|Currency")
-    void AddCurrency(int32 Type, int64 Amount);
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	bool MoveStorageToBag(int32 StorageIndex);
 
-    UFUNCTION(BlueprintPure, Category = "MistLand|Inventory|Currency")
-    int64 GetCurrency(int32 Type) const;
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	bool EquipItem(int32 BagIndex, int32 EquipSlot);
 
-    UPROPERTY(BlueprintAssignable, Category = "MistLand|Inventory")
-    FMistLandInventoryChanged OnInventoryChanged;
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	bool UnequipItem(int32 EquipSlot);
+
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	TArray<FInventoryItem> GetItemsByTab(EItemTab Tab) const;
+
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	int32 FindEmptyBagSlot() const;
+
+	UFUNCTION(BlueprintCallable, Category="Inventory")
+	int32 FindStackableSlot(int32 ItemId, bool bBind) const;
 
 protected:
-    /** Original defaults: bag 100, storage 20. Max 750 each. */
-    UPROPERTY(EditDefaultsOnly, Category = "MistLand|Inventory")
-    int32 BagMaxSlots = 100;
-
-    UPROPERTY(EditDefaultsOnly, Category = "MistLand|Inventory")
-    int32 StorageMaxSlots = 20;
-
-    UPROPERTY(EditDefaultsOnly, Category = "MistLand|Inventory")
-    int32 BagAbsoluteMax = 750;
-
-    UPROPERTY(EditDefaultsOnly, Category = "MistLand|Inventory")
-    int32 StorageAbsoluteMax = 750;
-
-    UPROPERTY(ReplicatedUsing = OnRep_Bag)
-    TArray<FMistLandItemSlot> Bag;
-
-    UPROPERTY(ReplicatedUsing = OnRep_Storage)
-    TArray<FMistLandItemSlot> Storage;
-
-    /** 11 equipment slots. */
-    UPROPERTY(ReplicatedUsing = OnRep_Equipment)
-    TArray<FMistLandItemSlot> Equipment;
-
-    /** 0=gold, 1=gold_bind, 2=coin, 3=coin_bind */
-    UPROPERTY(ReplicatedUsing = OnRep_Currencies)
-    TArray<int64> Currencies;
-
-    UFUNCTION()
-    void OnRep_Bag();
-
-    UFUNCTION()
-    void OnRep_Storage();
-
-    UFUNCTION()
-    void OnRep_Equipment();
-
-    UFUNCTION()
-    void OnRep_Currencies();
-
-    virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void BeginPlay() override;
 
 private:
-    int32 FindBagSlot(int32 ItemId, int32 Bind) const;
-    int32 FindEmptyBagSlot() const;
-    int32 FindEmptyStorageSlot() const;
+	static constexpr int32 DefaultBagSlots = 100;
+	static constexpr int32 DefaultStorageSlots = 20;
+	static constexpr int32 EquipmentSlotCount = 11;
+	static constexpr int32 MaxSlots = 750;
 };
