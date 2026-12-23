@@ -5,6 +5,8 @@
 #include "UObject/SoftObjectPtr.h"
 #include "MistLandExplorerCharacter.generated.h"
 
+class UMistLandInventoryComponent;
+
 class UMistLandHealthComponent;
 
 class UCameraComponent;
@@ -166,6 +168,9 @@ protected:
 
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "MistLand|Camera")
     TObjectPtr<UCameraComponent> FollowCamera;
+
+    UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "MistLand|Inventory")
+    TObjectPtr<UMistLandInventoryComponent> Inventory;
 
     /** Tunable movement budget; do not attach equipment power to these values. */
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "MistLand|Traversal", meta = (ClampMin = "100"))
