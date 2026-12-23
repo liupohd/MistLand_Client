@@ -1,4 +1,5 @@
 #include "MistLandWorldGameMode.h"
+#include "MistLandTestTarget.h"
 #include "MistLandExplorerCharacter.h"
 #include "MistLandPlayerController.h"
 
@@ -63,6 +64,20 @@ AMistLandWorldGameMode::AMistLandWorldGameMode()
 void AMistLandWorldGameMode::StartPlay()
 {
     Super::StartPlay();
+
+    // Spawn 3 test targets for combat lock testing (editor/PIE only).
+    if (GetNetMode() != NM_DedicatedServer)
+    {
+        const FVector Locations[] = {
+            FVector(300.0f, 0.0f, 50.0f),
+            FVector(200.0f, 250.0f, 50.0f),
+            FVector(200.0f, -250.0f, 50.0f)
+        };
+        for (const FVector& Loc : Locations)
+        {
+            GetWorld()->SpawnActor<AMistLandTestTarget>(AMistLandTestTarget::StaticClass(), Loc, FRotator::ZeroRotator);
+        }
+    }
 
     if (GetNetMode() != NM_DedicatedServer)
     {
