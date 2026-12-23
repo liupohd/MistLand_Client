@@ -865,9 +865,9 @@ void AMistLandExplorerCharacter::ServerRequestBasicAttack_Implementation(AActor*
     }
 
     // Always flash the target for visual feedback (PIE testing).
-    if (UStaticMeshComponent* Mesh = BestTarget->FindComponentByClass<UStaticMeshComponent>())
+    if (UStaticMeshComponent* TargetMesh = BestTarget->FindComponentByClass<UStaticMeshComponent>())
     {
-        if (UMaterialInstanceDynamic* Mat = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+        if (UMaterialInstanceDynamic* Mat = TargetMesh->CreateAndSetMaterialInstanceDynamic(0))
         {
             Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor::Red);
         }
