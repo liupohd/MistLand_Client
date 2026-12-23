@@ -19,8 +19,10 @@ public:
     virtual void StartPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+    /** Ensures a player pawn exists even if the map has no PlayerStart. */
+    virtual void RestartPlayer(AController* NewPlayer) override;
+
 private:
-    /** Only a server launched by InstanceManager uses this loopback channel. */
     FString InstanceId;
     FString InstanceToken;
     int32 InstancePort = 0;
@@ -31,4 +33,7 @@ private:
     bool SendInstanceManagerCommand(const FString& Command,
                                     const FString& ExpectedReply) const;
     void MaintainWorldRegistration();
+
+    /** Spawn location used when the map has no PlayerStart. */
+    FVector GetFallbackSpawnLocation() const;
 };
