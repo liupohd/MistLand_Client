@@ -810,14 +810,10 @@ void AMistLandExplorerCharacter::PreviewCombatSlotInput(int32 SlotIndex)
         return;
     }
 
-    // Slot 0 is the real basic attack. Others remain presentation-only for now.
+    // Slot 0 is the free basic attack (no lock required).
     if (SlotIndex == 0)
     {
-        AActor* Target = GetLockedCombatTarget();
-        if (Target)
-        {
-            ServerRequestBasicAttack(Target);
-        }
+        ServerRequestBasicAttack(nullptr);
     }
 
     OnLocalCombatSlotPreview(SlotIndex, GetLockedCombatTarget());
@@ -825,29 +821,45 @@ void AMistLandExplorerCharacter::PreviewCombatSlotInput(int32 SlotIndex)
 
 void AMistLandExplorerCharacter::ServerRequestBasicAttack_Implementation(AActor* RequestedTarget)
 {
-    if (!HasAuthority() || !IsValid(RequestedTarget))
+    if (!HasAuthority())
     {
         return;
     }
 
-    // Distance check
-    const float Distance = FVector::Dist(GetActorLocation(), RequestedTarget->GetActorLocation());
-    if (Distance > BasicAttackRange)
+    // Find the best target in front of the character (free aim).
+    AActor* BestTarget = RequestedTarget;
+    if (!BestTarget)
     {
-        UE_LOG(LogTemp, Warning, TEXT("MistLand Attack: target too far (%.0f > %.0f)"), Distance, BasicAttackRange);
+        float BestDist = BasicAttackRange;
+        TArray<AActor*> Candidates;
+        UGameplayStatics::GetAllActorsWithTag(GetWorld(), CombatTargetTag, Candidates);
+        const FVector Forward = GetActorForwardVector();
+        for (AActor* Candidate : Candidates)
+        {
+            if (!IsValid(Candidate)) continue;
+            const FVector ToTarget = Candidate->GetActorLocation() - GetActorLocation();
+            const float Dist = ToTarget.Size();
+            if (Dist > BasicAttackRange) continue;
+            const float Dot = FVector::DotProduct(Forward, ToTarget.GetSafeNormal());
+            if (Dot < 0.3f) continue; // Must be roughly in front
+            if (Dist < BestDist)
+            {
+                BestDist = Dist;
+                BestTarget = Candidate;
+            }
+        }
+    }
+
+    if (!BestTarget)
+    {
         return;
     }
 
-    // Apply damage if the target has a health component
-    if (UMistLandHealthComponent* Health = RequestedTarget->FindComponentByClass<UMistLandHealthComponent>())
+    if (UMistLandHealthComponent* Health = BestTarget->FindComponentByClass<UMistLandHealthComponent>())
     {
         const float Dealt = Health->ApplyDamage(BasicAttackDamage, this);
-        UE_LOG(LogTemp, Display, TEXT("MistLand Attack: dealt %.1f damage to %s (remaining: %.1f)"),
-            Dealt, *RequestedTarget->GetName(), Health->GetCurrentHealth());
-    }
-    else
-    {
-        UE_LOG(LogTemp, Warning, TEXT("MistLand Attack: target %s has no HealthComponent"), *RequestedTarget->GetName());
+        UE_LOG(LogTemp, Display, TEXT("MistLand Attack: dealt %.1f to %s (remaining: %.1f)"),
+            Dealt, *BestTarget->GetName(), Health->GetCurrentHealth());
     }
 }
 
